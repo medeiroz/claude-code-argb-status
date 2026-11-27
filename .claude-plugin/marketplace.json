@@ -1,0 +1,8 @@
+{
+  "name": "argb-local",
+  "description": "Marketplace local do argb-status",
+  "owner": { "name": "argb-status" },
+  "plugins": [
+    { "name": "argb-status", "source": "./plugin", "description": "Luzes do gabinete para as sessões do Claude Code" }
+  ]
+}

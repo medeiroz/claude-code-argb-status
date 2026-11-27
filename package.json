@@ -1,0 +1,10 @@
+{
+  "name": "argb-status",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  }
+}

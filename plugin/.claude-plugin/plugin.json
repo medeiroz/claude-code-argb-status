@@ -1,0 +1,6 @@
+{
+  "name": "argb-status",
+  "version": "0.2.0",
+  "description": "Mostra nas luzes do gabinete o que as sessões do Claude Code estão fazendo (via SignalRGB).",
+  "author": { "name": "argb-status" }
+}

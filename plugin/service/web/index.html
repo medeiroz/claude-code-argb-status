@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luzes do Claude Code</title>
+<style>
+	:root { color-scheme: dark; --bg: #0e1014; --panel: #171a21; --panel2: #1e222b; --line: #2a2f3a; --text: #e8eaf0; --muted: #8c93a3; --accent: #ff7a1a; --bad: #ff6b6b; }
+	* { box-sizing: border-box; margin: 0; }
+	body { background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; padding-bottom: 84px; }
+	button, input, select { font: inherit; color: inherit; }
+	button { cursor: pointer; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; }
+	button:hover:not(:disabled) { border-color: #46505f; }
+	button:disabled { opacity: .4; cursor: default; }
+	button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	button.primary { background: var(--accent); border-color: var(--accent); color: #1a0d00; font-weight: 600; }
+	button.ghost { background: none; border-color: transparent; color: var(--muted); }
+	button.icon { padding: 5px 10px; }
+	header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+	.brand { display: flex; gap: 14px; align-items: center; }
+	.logo { width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(#ff7a1a, #2ee66b, #2f7bff, #a855f7, #ff7a1a); -webkit-mask: radial-gradient(circle, transparent 9px, #000 10px); mask: radial-gradient(circle, transparent 9px, #000 10px); }
+	h1 { font-size: 18px; font-weight: 650; }
+	h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 22px 0 8px; }
+	small, .muted { color: var(--muted); font-size: 12.5px; }
+	.pill { display: inline-flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; font-size: 13px; }
+	.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+	.pill.on i { background: #2ee66b; }
+	.pill.bad i { background: var(--bad); }
+	#banner { max-width: 1124px; margin: 16px auto 0; background: #3a1d1d; border: 1px solid #7a3535; border-radius: 10px; padding: 10px 14px; }
+	#banner:empty { display: none; }
+	main { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; max-width: 1180px; margin: 0 auto; padding: 24px 28px; }
+	aside { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 20px; align-self: start; }
+	.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+	#case { width: 100%; display: block; }
+	#now { text-align: center; margin-top: 10px; font-weight: 600; }
+	#nowsub { text-align: center; }
+	input[type=range] { width: 100%; accent-color: var(--accent); }
+	input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+	.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+	.start { justify-content: flex-start; flex-wrap: wrap; }
+	nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+	nav button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 16px; color: var(--muted); }
+	nav button.on { color: var(--text); border-color: var(--accent); }
+	.toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 12px; }
+	.toolbar button { flex: none; }
+	.rule { display: grid; grid-template-columns: minmax(0, 1fr) 210px auto; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+	b { font-weight: 600; }
+	.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; align-items: center; }
+	.chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; font: 12px ui-monospace, Consolas, monospace; color: #c6ccd9; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+	button.chip { padding: 4px 9px; }
+	.chip.on { border-color: var(--accent); color: var(--accent); }
+	.chip.hook { font-size: 11px; color: var(--muted); background: none; }
+	.chip.warn { color: var(--bad); border-color: #7a3535; }
+	.effect-tag { display: flex; align-items: center; gap: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; text-align: left; width: 100%; }
+	.effect-tag.on { border-color: var(--accent); }
+	.effect-tag span:last-child { min-width: 0; }
+	.dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 10px currentColor; background: currentColor; }
+	.actions { display: flex; gap: 4px; }
+	.empty { text-align: center; color: var(--muted); padding: 40px 0; }
+	#drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(470px, 100%); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -30px 0 60px #0009; padding: 22px; overflow: auto; z-index: 5; }
+	#drawer[hidden] { display: none; }
+	.field { margin-top: 18px; }
+	.field > label, .label { display: block; font-weight: 600; margin-bottom: 6px; }
+	select, input[type=text], input[type=time], input[type=number] { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+	input[type=number] { width: 90px; }
+	.wide { width: 100%; }
+	.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; flex-wrap: wrap; }
+	.seg button { border: 0; background: none; padding: 5px 12px; color: var(--muted); }
+	.seg button.on { background: var(--panel2); color: var(--text); }
+	.suggest { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); margin-top: 8px; max-height: 270px; overflow: auto; }
+	.suggest h2 { margin: 12px 0 6px; }
+	.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+	.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
+	.card-head { display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; }
+	.order { display: flex; flex-direction: column; }
+	.order button { padding: 0 6px; font-size: 10px; background: none; border: 0; color: var(--muted); }
+	.editor { border-top: 1px solid var(--line); padding: 4px 16px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+	.swatches { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+	.swatch { width: 30px; height: 30px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+	.swatch.on { border-color: #fff; box-shadow: 0 0 12px currentColor; }
+	input[type=color] { width: 34px; height: 30px; padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+	input[type=color].on { border-color: #fff; }
+	.option { display: flex; gap: 12px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 8px; cursor: pointer; }
+	.project { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+	.project:first-child { border-top: 0; padding-top: 0; }
+	.project > div { min-width: 0; overflow-wrap: anywhere; }
+	footer { position: fixed; left: 0; right: 0; bottom: 0; background: #12151bf2; border-top: 1px solid var(--line); padding: 14px 28px; display: flex; justify-content: flex-end; gap: 10px; align-items: center; z-index: 4; }
+	#status { margin-right: auto; }
+	#status.bad { color: var(--bad); }
+	@media (max-width: 820px) {
+		header, footer { padding-left: 16px; padding-right: 16px; }
+		footer { flex-wrap: wrap; }
+		#status { flex-basis: 100%; }
+		main { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+		aside { position: static; }
+		#case { max-width: 240px; margin: 0 auto; }
+		.rule { grid-template-columns: 1fr; }
+		.editor, .choices { grid-template-columns: 1fr; }
+		.toolbar { flex-direction: column; align-items: stretch; }
+		body { padding-bottom: 130px; }
+	}
+</style>
+</head>
+<body>
+<header>
+	<div class="brand"><span class="logo"></span><div><h1>Luzes do Claude Code</h1><small>O que cada momento acende no seu gabinete</small></div></div>
+	<div class="chips"><span class="pill" id="sessions"><i></i><span>conectando…</span></span><button class="pill" id="enabled"><i></i><span></span></button></div>
+</header>
+<div id="banner" role="alert"></div>
+
+<main>
+	<aside>
+		<div class="panel">
+			<svg id="case" viewBox="0 0 220 300" role="img" aria-label="Prévia do gabinete"></svg>
+			<div id="now">Seu efeito original</div>
+			<div id="nowsub" class="muted">Clique em ▶ para ver um efeito</div>
+		</div>
+		<div class="panel">
+			<div class="row"><label for="brightness"><b>Brilho dos avisos</b></label><span id="brightnessValue"></span></div>
+			<input type="range" min="5" max="100" id="brightness">
+		</div>
+	</aside>
+
+	<section>
+		<nav>
+			<button data-view="regras">Quando acender</button>
+			<button data-view="efeitos">Efeitos</button>
+			<button data-view="ajustes">Ajustes</button>
+		</nav>
+		<div id="view"></div>
+	</section>
+</main>
+
+<div id="drawer" hidden></div>
+
+<footer>
+	<small id="status" role="status"></small>
+	<button class="ghost" id="reset">Voltar ao padrão</button>
+	<button id="discard">Descartar</button>
+	<button class="primary" id="save">Salvar</button>
+</footer>
+
+<script>
+// "led" e o valor enviado ao gabinete; "tela" e como ele aparece aceso.
+const PALETTE = [
+	{ name: "Laranja", led: "#ff1c00", tela: "#ff7a1a" }, { name: "Vermelho", led: "#ff0000", tela: "#ff3040" },
+	{ name: "Verde", led: "#00ff00", tela: "#2ee66b" }, { name: "Ciano", led: "#00c0c0", tela: "#22d3ee" },
+	{ name: "Azul", led: "#0030ff", tela: "#2f7bff" }, { name: "Roxo", led: "#a000ff", tela: "#b15cff" },
+	{ name: "Roxo escuro", led: "#6000a0", tela: "#7b34c9" }, { name: "Branco", led: "#ffffff", tela: "#f2f4f8" },
+];
+const SPEEDS = [["Lento", 2400], ["Médio", 1500], ["Rápido", 700]];
+const STYLES = [["pulse", "Pulsar"], ["blink", "Piscar"]];
+const ZONES = { all: "Tudo", rings: "Anéis", frames: "Molduras", rear: "Traseira" };
+const REPEATS = [30, 60, 180, 600, 1800, 3600];
+const QUESTION_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
+const WAITING_NOTICES = ["permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"];
+const COMMON_TOOLS = ["Bash", "PowerShell", "Edit", "Write", "Read", "Grep", "Glob", "Agent", "WebSearch", "WebFetch", "Skill", "NotebookEdit", "AskUserQuestion", "ExitPlanMode"];
+
+// Os momentos que a pessoa escolhe; cada um vira um hook com os filtros ja preenchidos.
+const m = (group, title, event, extra = {}) => ({ group, title, event, kinds: [], tools: [], ...extra });
+const MOMENTS = [
+	m("Precisa de você", "Faz uma pergunta ou apresenta um plano", "PreToolUse", { tools: QUESTION_TOOLS }),
+	m("Precisa de você", "Pede permissão", "PermissionRequest"),
+	m("Precisa de você", "Um conector pede um dado", "Elicitation"),
+	m("Precisa de você", "Aviso de que precisa de você", "Notification", { kinds: WAITING_NOTICES }),
+	m("Terminou", "O Claude terminou", "Stop", { kinds: ["normal"] }),
+	m("Terminou", "Terminou com tarefa em segundo plano", "Stop", { kinds: ["background"] }),
+	m("Terminou", "Terminou, de qualquer jeito", "Stop"),
+	m("Terminou", "Um subagente terminou", "SubagentStop", { kinds: ["normal"] }),
+	m("Terminou", "Uma tarefa foi concluída", "TaskCompleted"),
+	m("Terminou", "Uma etapa da lista foi concluída", "PostToolUse", { kinds: ["step"] }),
+	m("Terminou", "Um agente em segundo plano terminou", "Notification", { kinds: ["agent_completed"] }),
+	m("Ferramentas", "Uma ferramenta vai começar", "PreToolUse"),
+	m("Ferramentas", "Uma ferramenta terminou", "PostToolUse"),
+	m("Ferramentas", "Uma ferramenta falhou", "PostToolUseFailure"),
+	m("Ferramentas", "O modo automático negou uma ferramenta", "PermissionDenied"),
+	m("Ferramentas", "Um lote de ferramentas terminou", "PostToolBatch"),
+	m("Problemas", "Parou por erro", "StopFailure"),
+	m("Problemas", "Parou por limite de uso", "StopFailure", { kinds: ["rate_limit"] }),
+	m("Conversa e sessão", "Resumindo a conversa", "PreCompact"),
+	m("Conversa e sessão", "Terminou de resumir", "PostCompact"),
+	m("Conversa e sessão", "Você enviou uma mensagem", "UserPromptSubmit"),
+	m("Conversa e sessão", "Um comando foi digitado", "UserPromptExpansion"),
+	m("Conversa e sessão", "Um subagente começou", "SubagentStart"),
+	m("Conversa e sessão", "Uma tarefa foi criada", "TaskCreated"),
+	m("Conversa e sessão", "Um colega de equipe parou", "TeammateIdle"),
+	m("Conversa e sessão", "Uma sessão abriu", "SessionStart"),
+	m("Conversa e sessão", "Você respondeu ao conector", "ElicitationResult"),
+	m("Conversa e sessão", "Outro aviso do aplicativo", "Notification"),
+	m("Conversa e sessão", "Instruções do projeto lidas", "InstructionsLoaded"),
+	m("Conversa e sessão", "A configuração mudou", "ConfigChange"),
+	m("Conversa e sessão", "A pasta de trabalho mudou", "CwdChanged"),
+	m("Conversa e sessão", "Uma pasta foi adicionada", "DirectoryAdded"),
+	m("Conversa e sessão", "O modelo foi trocado", "PostModelSwitch"),
+];
+// Tipos que podem ser escolhidos em cada hook. Nenhum marcado = qualquer um.
+const KINDS = {
+	Stop: { normal: "terminou normalmente", background: "com tarefa em segundo plano" },
+	SubagentStop: { normal: "seus subagentes", internal: "internos do aplicativo" },
+	StopFailure: {
+		rate_limit: "limite de uso", server_error: "erro no servidor", authentication_failed: "falha de login", billing_error: "cobrança",
+		account_on_hold: "conta suspensa", oauth_org_not_allowed: "organização não permitida", cloud_credential_error: "credencial da nuvem",
+		invalid_request: "pedido inválido", model_not_found: "modelo não encontrado", max_output_tokens: "resposta longa demais", unknown: "desconhecido",
+	},
+	Notification: {
+		permission_prompt: "pedido de permissão", agent_needs_input: "agente precisa de você", elicitation_dialog: "formulário de conector",
+		elicitation_url_dialog: "link de conector", agent_completed: "agente terminou", idle_prompt: "parado esperando você",
+		elicitation_complete: "conector concluído", elicitation_response: "resposta ao conector", auth_success: "login feito",
+		auth_storage_failure: "falha ao guardar login", quota_auto_resume_fired: "retomou após o limite", quota_auto_resume_stale: "retomada vencida",
+		quota_auto_resume_disabled: "retomada desligada", plugin_notification: "aviso de um plugin",
+	},
+};
+
+const $ = (id) => document.getElementById(id);
+// Cria elementos sem montar HTML: nomes de ferramentas e pastas vem de fora.
+function h(tag, props = {}, ...children) {
+	const node = document.createElement(tag);
+	for (const [key, value] of Object.entries(props)) {
+		if (key === "style") { node.style.cssText = value; }
+		else if (key in node && key !== "list") { node[key] = value; }
+		else { node.setAttribute(key, value); }
+	}
+	node.append(...children.flat().filter((c) => c !== null && c !== false && c !== undefined));
+	return node;
+}
+const button = (label, onclick, props = {}) => h("button", { type: "button", onclick, ...props }, label);
+const segmented = (options, current, pick, disabled = []) => h("div", { className: "seg" },
+	options.map(([value, label]) => button(label, () => pick(value), { className: value === current ? "on" : "", disabled: disabled.includes(value), ariaPressed: String(value === current) })));
+const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+let draft, saved, defaults, revision, meta, seen = { tools: [], projects: [] };
+let view = ["efeitos", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "regras";
+let expanded = null;    // efeito aberto para edicao
+let editing = null;     // regra aberta na gaveta
+
+const dirty = () => JSON.stringify(draft) !== saved;
+const effectById = (id) => draft.effects.find((e) => e.id === id);
+const screen = (led) => PALETTE.find((c) => c.led === led.toLowerCase())?.tela ?? led;
+const seconds = (e) => `${(e.times * e.periodMs / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
+const summary = (e) => `${STYLES.find(([v]) => v === e.style)[1]} ${e.times}× · ${seconds(e)}`;
+const duration = (s) => s >= 60 ? `${(s / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} min` : `${s} s`;
+const newId = (prefix) => `${prefix}-${Date.now().toString(36)}`;
+
+function dot(e) {
+	const first = screen(e.color);
+	const style = e.color2 ? `background:linear-gradient(90deg,${first} 50%,${screen(e.color2)} 50%);color:${first}` : `color:${first}`;
+	return h("span", { className: "dot", style });
+}
+const effectTag = (e, onclick, on = false, note) => button([dot(e), h("span", {}, h("b", {}, e.name), h("br"), h("small", {}, note ?? summary(e)))],
+	onclick, { className: on ? "effect-tag on" : "effect-tag" });
+
+function momentOf(rule) {
+	const options = MOMENTS.filter((x) => x.event === rule.event);
+	const questions = rule.tools.length > 0 && rule.tools.every((t) => QUESTION_TOOLS.includes(t));
+	return (questions && options.find((x) => x.tools.length > 0))
+		|| options.find((x) => x.kinds.length > 0 && rule.kinds.length > 0 && rule.kinds.every((k) => x.kinds.includes(k)))
+		|| options.find((x) => x.kinds.length === 0 && x.tools.length === 0)
+		|| options[0]
+		|| m("Conversa e sessão", rule.event, rule.event);
+}
+
+// ---------- Aba "Quando acender" ----------
+function ruleRow(rule, index) {
+	const moment = momentOf(rule);
+	const e = effectById(rule.effect);
+	const filters = [];
+	if (rule.tools.length > 0) { filters.push(...rule.tools); }
+	else if (meta.toolEvents.includes(rule.event) && rule.kinds.length === 0) { filters.push("qualquer ferramenta"); }
+	if (rule.kinds.length > 0 && !same(rule.kinds, moment.kinds)) { filters.push(...rule.kinds.map((k) => KINDS[rule.event]?.[k] ?? k)); }
+	const shadowed = draft.rules.slice(0, index).some((r) => r.event === rule.event && same(r.tools, rule.tools) && same(r.kinds, rule.kinds));
+	const note = rule.repeatSec > 0 ? `repete enquanto durar · máx. ${duration(rule.repeatSec)}` : undefined;
+	return h("div", { className: "rule" },
+		h("div", {}, h("b", {}, moment.title),
+			h("div", { className: "chips" }, filters.map((f) => h("span", { className: "chip" }, f)), h("span", { className: "chip hook" }, rule.event),
+				shadowed && h("span", { className: "chip warn", title: "Uma regra igual vem antes e responde no lugar desta." }, "repetida: nunca acende"))),
+		effectTag(e, () => openRule(rule), false, note),
+		h("div", { className: "actions" },
+			button("▶", () => test(e.id), { className: "icon", title: "Testar" }),
+			button("✎", () => openRule(rule), { className: "icon", title: "Editar" })));
+}
+
+function rulesView() {
+	const groups = [...new Set(MOMENTS.map((x) => x.group))];
+	return [
+		h("div", { className: "toolbar" }, h("span", { className: "muted" }, "Cada regra liga um momento do Claude Code a um efeito seu."),
+			button("+ Nova regra", () => openRule(null), { className: "primary", disabled: draft.effects.length === 0 })),
+		draft.rules.length === 0 && h("div", { className: "empty" }, "Nenhuma regra: nada acende. Crie uma regra ou volte ao padrão."),
+		groups.map((group) => {
+			const rows = draft.rules.map((rule, i) => [rule, i]).filter(([rule]) => momentOf(rule).group === group);
+			return rows.length > 0 && [h("h2", {}, group), rows.map(([rule, i]) => ruleRow(rule, i))];
+		}),
+	];
+}
+
+// ---------- Editor de regra ----------
+function openRule(rule) {
+	const first = effectById("step") ?? draft.effects[0];
+	const base = rule ?? { id: newId("r"), event: "PostToolUse", tools: [], kinds: [], effect: first.id, repeatSec: 0 };
+	editing = { rule: structuredClone(base), isNew: !rule, moment: MOMENTS.indexOf(momentOf(base)), only: base.tools.length > 0, search: "" };
+	drawDrawer();
+	$("drawer").querySelector("select").focus();
+	// Ferramentas usadas depois que a pagina abriu tambem entram nas sugestoes.
+	api("GET", "/config").then((data) => {
+		seen = data.seen;
+		if (editing?.only) { drawSuggestions(); }
+	}).catch(() => {});
+}
+function closeRule() { editing = null; drawDrawer(); }
+
+function pickMoment(index) {
+	const moment = MOMENTS[index];
+	Object.assign(editing.rule, { event: moment.event, tools: [...moment.tools], kinds: [...moment.kinds], repeatSec: moment.event === "PreCompact" ? 180 : 0 });
+	editing.moment = index;
+	editing.only = moment.tools.length > 0;
+	drawDrawer();
+}
+function toggleTool(tool) {
+	const { tools } = editing.rule;
+	editing.rule.tools = tools.includes(tool) ? tools.filter((t) => t !== tool) : [...tools, tool];
+	drawSuggestions();
+}
+
+function suggestionGroups() {
+	const own = seen.tools.filter((t) => !t.startsWith("mcp__"));
+	const connectors = new Map();
+	for (const tool of seen.tools.filter((t) => t.startsWith("mcp__"))) {
+		const [, server] = tool.split("__");
+		connectors.set(server, [...(connectors.get(server) ?? []), tool]);
+	}
+	// Servidores identificados so por codigo ganham o nome da primeira ferramenta vista.
+	const label = (server, tools) => /^[0-9a-f]{8}-/.test(server) ? `conector de ${tools[0].split("__").at(-1)}` : server.replace(/_/g, " ");
+	return [
+		["Vistas neste PC", own.map((t) => [t, t])],
+		["Comuns", COMMON_TOOLS.filter((t) => !own.includes(t)).map((t) => [t, t])],
+		["Conectores (todas as ferramentas de um)", [...connectors].map(([server, tools]) => [`mcp__${server}__*`, `${label(server, tools)} · todas`])],
+		["Ferramentas de conectores", [...connectors.values()].flat().map((t) => [t, t])],
+	];
+}
+
+// Atualiza so a escolha de ferramentas, para a busca nao perder o foco.
+function drawSuggestions() {
+	const picked = $("picked");
+	if (!picked) { return; }
+	const { tools } = editing.rule;
+	picked.replaceChildren(...(tools.length ? tools.map((t) => button(`${t}  ✕`, () => toggleTool(t), { className: "chip on", title: "Remover" }))
+		: [h("small", {}, "Escolha ao menos uma ferramenta.")]));
+	const query = editing.search.trim().toLowerCase();
+	const found = suggestionGroups().map(([title, items]) => [title, items.filter(([value, text]) => `${value} ${text}`.toLowerCase().includes(query))])
+		.filter(([, items]) => items.length > 0);
+	$("suggestions").replaceChildren(
+		...found.flatMap(([title, items]) => [h("h2", {}, title), h("div", { className: "chips" },
+			items.map(([value, text]) => button(text, () => toggleTool(value), { className: tools.includes(value) ? "chip on" : "chip", title: value })))]),
+		...(found.length ? [] : [h("small", {}, "Nada encontrado. Aperte Enter para usar o nome digitado.")]));
+	$("apply").disabled = editing.only && tools.length === 0;
+}
+
+function toolField() {
+	const search = h("input", {
+		type: "text", className: "wide", value: editing.search, placeholder: "Buscar, ou digitar um nome e apertar Enter", ariaLabel: "Buscar ferramenta",
+		oninput: (event) => { editing.search = event.target.value; drawSuggestions(); },
+		onkeydown: (event) => {
+			const name = event.target.value.trim();
+			if (event.key !== "Enter" || !name) { return; }
+			if (!editing.rule.tools.includes(name)) { editing.rule.tools.push(name); }
+			editing.search = event.target.value = "";
+			drawSuggestions();
+		},
+	});
+	return h("div", { className: "field" }, h("span", { className: "label" }, "Quais ferramentas"),
+		segmented([[false, "Qualquer uma"], [true, "Só estas"]], editing.only, (only) => {
+			editing.only = only;
+			if (!only) { editing.rule.tools = []; }
+			drawDrawer();
+		}),
+		editing.only && [h("div", { className: "chips", id: "picked", style: "margin:8px 0" }), search, h("div", { className: "suggest", id: "suggestions" })]);
+}
+
+function kindField() {
+	const { rule } = editing;
+	return h("div", { className: "field" }, h("span", { className: "label" }, "Quais tipos"),
+		h("div", { className: "chips" }, Object.entries(KINDS[rule.event]).map(([kind, text]) => button(text, () => {
+			rule.kinds = rule.kinds.includes(kind) ? rule.kinds.filter((k) => k !== kind) : [...rule.kinds, kind];
+			drawDrawer();
+		}, { className: rule.kinds.includes(kind) ? "chip on" : "chip", ariaPressed: String(rule.kinds.includes(kind)) }))),
+		h("small", {}, "Nenhum marcado vale para qualquer tipo."));
+}
+
+function durationField() {
+	const { rule } = editing;
+	const repeatable = meta.repeatable.includes(rule.event);
+	const options = [...new Set([...REPEATS, ...(rule.repeatSec ? [rule.repeatSec] : [])])].sort((a, b) => a - b);
+	return h("div", { className: "field" }, h("span", { className: "label" }, "Duração"),
+		segmented([[false, "Pulsa e volta"], [true, "Repete enquanto durar"]], rule.repeatSec > 0, (repeat) => {
+			rule.repeatSec = repeat ? 180 : 0;
+			drawDrawer();
+		}, repeatable ? [] : [true]),
+		rule.repeatSec > 0 && h("div", { className: "row start", style: "margin-top:8px" }, "no máximo",
+			h("select", { ariaLabel: "Tempo máximo", onchange: (event) => { rule.repeatSec = Number(event.target.value); } },
+				options.map((s) => h("option", { value: s, selected: s === rule.repeatSec }, duration(s))))),
+		h("div", {}, h("small", {}, repeatable ? "Repetindo, o efeito para quando a situação acaba." : "Este momento não tem fim para repetir até lá.")));
+}
+
+function drawDrawer() {
+	const drawer = $("drawer");
+	const scroll = drawer.scrollTop;
+	drawer.hidden = !editing;
+	if (!editing) { drawer.replaceChildren(); return; }
+	const { rule, isNew } = editing;
+	const select = h("select", { className: "wide", ariaLabel: "Quando", onchange: (event) => pickMoment(Number(event.target.value)) },
+		[...new Set(MOMENTS.map((x) => x.group))].map((group) => h("optgroup", { label: group },
+			MOMENTS.map((moment, i) => [moment, i]).filter(([moment]) => moment.group === group)
+				.map(([moment, i]) => h("option", { value: i, selected: i === editing.moment }, `${moment.title} — ${moment.event}`)))));
+	const apply = () => {
+		const index = draft.rules.findIndex((r) => r.id === rule.id);
+		if (index < 0) { draft.rules.push(rule); } else { draft.rules[index] = rule; }
+		closeRule();
+		draw();
+	};
+	const remove = () => {
+		draft.rules = draft.rules.filter((r) => r.id !== rule.id);
+		closeRule();
+		draw();
+	};
+	// Um momento com tipo fixo (ex.: etapa da lista) nao precisa de escolha de ferramenta.
+	const stepOnly = rule.event === "PostToolUse" && rule.kinds.includes("step");
+	drawer.replaceChildren(...[
+		h("div", { className: "row" }, h("h1", {}, isNew ? "Nova regra" : "Editar regra"), button("✕", closeRule, { className: "ghost", title: "Fechar" })),
+		h("div", { className: "field" }, h("span", { className: "label" }, "Quando"), select),
+		meta.toolEvents.includes(rule.event) && !stepOnly && toolField(),
+		KINDS[rule.event] && kindField(),
+		h("div", { className: "field" }, h("span", { className: "label" }, "Acender o efeito"),
+			h("div", { className: "choices" }, draft.effects.map((e) => effectTag(e, () => { rule.effect = e.id; drawDrawer(); test(e.id); }, e.id === rule.effect)))),
+		durationField(),
+		h("div", { className: "field row" }, button("▶ Testar", () => test(rule.effect)),
+			h("span", { className: "actions" },
+				!isNew && button("Excluir", remove, { className: "ghost" }),
+				button("Cancelar", closeRule),
+				button("Aplicar", apply, { className: "primary", id: "apply" }))),
+	].filter(Boolean));
+	if (editing.only) { drawSuggestions(); }
+	drawer.scrollTop = scroll;
+}
+
+// ---------- Aba "Efeitos" ----------
+function change(e, key, value) {
+	e[key] = value;
+	draw();
+	test(e.id);
+}
+
+function colorField(e, key) {
+	const known = PALETTE.some((c) => c.led === e[key].toLowerCase());
+	return h("div", { className: "swatches" },
+		PALETTE.map((c) => button("", () => change(e, key, c.led), {
+			className: e[key].toLowerCase() === c.led ? "swatch on" : "swatch", title: c.name, ariaLabel: c.name, style: `background:${c.tela};color:${c.tela}`,
+		})),
+		h("input", { type: "color", value: e[key], title: "Outra cor", className: known ? "" : "on", onchange: (event) => change(e, key, event.target.value) }));
+}
+
+function effectEditor(e) {
+	const field = (label, ...content) => h("div", { className: "field" }, h("span", { className: "label" }, label), ...content);
+	const speeds = SPEEDS.map(([label, ms]) => [ms, label]);
+	if (!speeds.some(([ms]) => ms === e.periodMs)) { speeds.push([e.periodMs, `${e.periodMs} ms`]); }
+	const uses = draft.rules.filter((r) => r.effect === e.id).length;
+	return h("div", { className: "editor" },
+		field("Nome", h("input", {
+			type: "text", className: "wide", value: e.name, ariaLabel: "Nome", maxLength: 40,
+			onchange: (event) => { e.name = event.target.value.trim() || e.name; draw(); },
+		})),
+		field("Cor", colorField(e, "color"),
+			h("label", { className: "muted" }, h("input", { type: "checkbox", checked: Boolean(e.color2), onchange: (event) => change(e, "color2", event.target.checked ? "#0030ff" : null) }), " alternar com uma segunda cor"),
+			e.color2 && h("div", { style: "margin-top:8px" }, colorField(e, "color2"))),
+		field("Movimento", segmented(STYLES, e.style, (v) => change(e, "style", v))),
+		field("Velocidade", segmented(speeds, e.periodMs, (v) => change(e, "periodMs", v))),
+		field("Quantas vezes", h("div", { className: "seg" },
+			button("−", () => change(e, "times", e.times - 1), { disabled: e.times <= 1, ariaLabel: "Menos vezes" }),
+			button(String(e.times), () => test(e.id), { className: "on" }),
+			button("+", () => change(e, "times", e.times + 1), { disabled: e.times >= 100, ariaLabel: "Mais vezes" })),
+			" ", h("small", {}, `dura ${seconds(e)}`)),
+		field("Onde acende", segmented(Object.keys(draft.zones).map((z) => [z, ZONES[z] ?? z]), e.zone, (v) => change(e, "zone", v))),
+		h("div", { className: "field row start" },
+			button("Excluir efeito", () => { draft.effects = draft.effects.filter((x) => x !== e); expanded = null; draw(); }, { disabled: uses > 0 }),
+			h("small", {}, uses > 0 ? `Usado em ${plural(uses, "regra", "regras")}; troque o efeito delas para poder excluir.` : "Nenhuma regra usa este efeito.")));
+}
+
+function effectsView() {
+	const move = (i, by) => {
+		const list = draft.effects;
+		[list[i], list[i + by]] = [list[i + by], list[i]];
+		draw();
+	};
+	const add = () => {
+		const e = { id: newId("e"), name: "Novo efeito", color: "#00c0c0", color2: null, style: "pulse", times: 3, periodMs: 1500, zone: "all" };
+		draft.effects.push(e);
+		expanded = e.id;
+		draw();
+	};
+	return [
+		h("div", { className: "toolbar" }, h("span", { className: "muted" }, "Cada efeito pulsa e devolve o seu. Se dois coincidirem, vence o que está mais acima."),
+			button("+ Novo efeito", add, { className: "primary" })),
+		h("div", { style: "margin-top:14px" }, draft.effects.map((e, i) => h("div", { className: "card" },
+			h("div", { className: "card-head" },
+				h("div", { className: "order" },
+					button("▲", () => move(i, -1), { disabled: i === 0, title: "Mais importante" }),
+					button("▼", () => move(i, 1), { disabled: i === draft.effects.length - 1, title: "Menos importante" })),
+				dot(e),
+				h("div", {}, h("b", {}, e.name), h("br"), h("small", {}, `${summary(e)} · ${(ZONES[e.zone] ?? e.zone).toLowerCase()}`)),
+				h("div", { className: "actions" },
+					button("▶", () => test(e.id), { className: "icon", title: "Testar" }),
+					button(expanded === e.id ? "Fechar" : "Editar", () => { expanded = expanded === e.id ? null : e.id; draw(); }, { className: "icon" }))),
+			expanded === e.id && effectEditor(e)))),
+	];
+}
+
+// ---------- Aba "Ajustes" ----------
+const normalize = (path) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
+function settingsView() {
+	const { sessions } = draft;
+	const number = (key, min, max, label) => h("input", {
+		type: "number", min, max, value: sessions[key], ariaLabel: label,
+		onchange: (event) => { sessions[key] = Math.min(max, Math.max(min, Number(event.target.value) || min)); draw(); },
+	});
+	const modes = [
+		["priority", "Mostrar o mais importante", "Segue a ordem da aba Efeitos."],
+		["rotate", "Revezar", "O que acabou de chegar aparece; depois as sessões se alternam."],
+		["slices", "Dividir o anel", "Cada sessão ocupa um ponto da fan (até 6)."],
+	];
+	const quiet = draft.quietHours;
+	const time = (i) => h("input", { type: "time", value: quiet?.[i] ?? ["23:00", "08:00"][i], disabled: !quiet, ariaLabel: i ? "Fim" : "Início",
+		onchange: (event) => { if (event.target.value) { quiet[i] = event.target.value; draw(); } } });
+
+	const configured = Object.keys(draft.projects);
+	const folders = [...configured];
+	for (const path of seen.projects) {
+		if (!folders.some((f) => normalize(f) === normalize(path))) { folders.push(path); }
+	}
+	folders.sort((a, b) => normalize(a).localeCompare(normalize(b)));
+	const project = (path) => {
+		const key = configured.find((c) => normalize(c) === normalize(path));
+		const parent = configured.find((c) => draft.projects[c].mute && normalize(path).startsWith(`${normalize(c)}/`));
+		return h("div", { className: "project" },
+			h("div", {}, h("b", {}, path.split(/[\\/]/).filter(Boolean).at(-1) ?? path), h("br"), h("small", {}, path)),
+			h("label", { style: "white-space:nowrap" }, h("input", {
+				type: "checkbox", checked: Boolean(parent || (key && draft.projects[key].mute)), disabled: Boolean(parent),
+				title: parent ? `Silenciado pela pasta ${parent}` : "",
+				onchange: (event) => {
+					if (event.target.checked) { draft.projects[key ?? path] = { mute: true }; } else { delete draft.projects[key]; }
+					draw();
+				},
+			}), " silenciar"));
+	};
+	const addPath = h("input", { type: "text", className: "wide", placeholder: "Silenciar outra pasta: cole o caminho e aperte Enter", ariaLabel: "Pasta para silenciar",
+		onkeydown: (event) => {
+			const path = event.target.value.trim();
+			if (event.key === "Enter" && path) { draft.projects[path] = { mute: true }; draw(); }
+		} });
+
+	return [
+		h("h2", {}, "Várias sessões ao mesmo tempo"),
+		modes.map(([value, title, text]) => h("label", { className: "option" },
+			h("input", { type: "radio", name: "mode", checked: sessions.mode === value, onchange: () => { sessions.mode = value; draw(); } }),
+			h("div", {}, h("b", {}, title), h("br"), h("small", {}, text)))),
+		h("div", { className: "panel row start" },
+			sessions.mode === "rotate" && ["Trocar a cada", number("rotateSec", 1, 600, "Segundos por turno"), "segundos."],
+			"Esquecer sessão parada após", number("expireMinutes", 1, 1440, "Minutos"), "minutos."),
+		h("h2", {}, "Não perturbe"),
+		h("div", { className: "panel row start" },
+			h("label", {}, h("input", { type: "checkbox", checked: Boolean(quiet), onchange: (event) => { draft.quietHours = event.target.checked ? ["23:00", "08:00"] : null; draw(); } }), " Não acender"),
+			"das", time(0), "às", time(1)),
+		h("h2", {}, "Projetos"),
+		h("div", { className: "panel" }, folders.length ? folders.map(project) : h("small", {}, "As pastas aparecem aqui depois que uma sessão do Claude Code passar por elas."),
+			h("div", { style: "margin-top:12px" }, addPath)),
+	];
+}
+
+// ---------- Pagina ----------
+function draw() {
+	document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+	const render = { regras: rulesView, efeitos: effectsView, ajustes: settingsView }[view];
+	$("view").replaceChildren(...[render()].flat(Infinity).filter(Boolean));
+	const enabled = $("enabled");
+	enabled.className = draft.enabled ? "pill on" : "pill";
+	enabled.lastChild.textContent = draft.enabled ? "Avisos ligados" : "Avisos desligados";
+	$("brightness").value = draft.brightness;
+	$("brightnessValue").textContent = `${draft.brightness}%`;
+	drawFooter();
+}
+
+function drawFooter() {
+	$("save").disabled = $("discard").disabled = !dirty();
+	say(dirty() ? "Há mudanças que ainda não foram salvas." : "Tudo salvo.");
+}
+
+function say(text, bad = false) {
+	$("status").textContent = text;
+	$("status").className = bad ? "bad" : "";
+}
+
+async function api(method, path, body, headers = {}) {
+	const response = await fetch(path, { method, headers: body ? { "content-type": "application/json", ...headers } : headers, body: body ? JSON.stringify(body) : undefined });
+	const json = response.status === 204 ? null : await response.json();
+	if (!response.ok) { throw new Error((json?.errors ?? [json?.error]).join("; ")); }
+	return json;
+}
+
+// Testar mostra na tela e no gabinete o que esta na pagina, sem gravar nada.
+async function test(id) {
+	playing = { id, start: performance.now() };
+	try {
+		await api("POST", "/test", { effect: id, config: draft });
+	} catch (error) {
+		say(`Não deu para testar no gabinete: ${error.message}`, true);
+	}
+}
+
+async function load() {
+	const data = await api("GET", "/config");
+	({ defaults, revision, meta, seen } = data);
+	draft = data.config;
+	saved = JSON.stringify(draft);
+	$("banner").textContent = data.errors.length ? `O arquivo ${data.file} tem erro e não está sendo usado: ${data.errors.join("; ")}` : "";
+	editing = null;
+	drawDrawer();
+	draw();
+}
+
+async function save() {
+	try {
+		({ revision } = await api("PUT", "/config", draft, { "if-match": revision }));
+		saved = JSON.stringify(draft);
+		draw();
+		say("Salvo. Já está valendo.");
+	} catch (error) {
+		say(`Não salvou: ${error.message}`, true);
+	}
+}
+
+async function refresh() {
+	const pill = $("sessions");
+	try {
+		const { sessions } = await api("GET", "/state");
+		pill.className = "pill on";
+		pill.lastChild.textContent = plural(sessions.length, "sessão ativa", "sessões ativas");
+		pill.title = sessions.map((s) => `${s.project || s.session.slice(0, 8)}${s.effect ? ` → ${effectById(s.effect)?.name ?? s.effect}` : ""}`).join("\n");
+		// Ferramentas e pastas novas aparecem sem precisar recarregar.
+		if (!editing && draft && view === "ajustes" && !$("view").contains(document.activeElement)) {
+			const latest = (await api("GET", "/config")).seen;
+			if (JSON.stringify(latest) !== JSON.stringify(seen)) { seen = latest; draw(); }
+		}
+	} catch {
+		pill.className = "pill bad";
+		pill.lastChild.textContent = "serviço parado";
+		pill.title = "Ele volta sozinho no próximo evento do Claude Code.";
+	}
+}
+
+// ---------- Previa: tres fans iguais (6 pontos no anel e moldura) e o traseiro (4 pontos) ----------
+const parts = [];
+function shape(tag, attrs, led) {
+	const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+	for (const [key, value] of Object.entries(attrs)) { node.setAttribute(key, value); }
+	$("case").append(node);
+	if (led !== undefined) { parts.push({ node, led, paint: attrs.fill === "none" ? "stroke" : "fill" }); }
+}
+function buildCase() {
+	shape("rect", { x: 2, y: 2, width: 216, height: 296, rx: 16, fill: "#0b0d11", stroke: "#2a2f3a" });
+	for (const y of [14, 108, 202]) {
+		shape("circle", { cx: 154, cy: y + 42, r: 33, fill: "#12151b" });
+		for (let i = 0; i < 6; i++) {
+			const a = (i / 6) * 2 * Math.PI;
+			// Moldura em seis trechos, um por LED.
+			shape("rect", { x: 112, y, width: 84, height: 84, rx: 14, fill: "none", "stroke-width": 4, pathLength: 60, "stroke-dasharray": "9.4 50.6", "stroke-dashoffset": -10 * i }, 6 + i);
+			shape("circle", { cx: 154 + 25 * Math.cos(a), cy: y + 42 + 25 * Math.sin(a), r: 5.5 }, i);
+		}
+		shape("circle", { cx: 154, cy: y + 42, r: 10, fill: "#222833" });
+	}
+	shape("circle", { cx: 54, cy: 60, r: 33, fill: "#12151b" });
+	for (let i = 0; i < 4; i++) {
+		const a = (i / 4) * 2 * Math.PI + Math.PI / 4;
+		shape("circle", { cx: 54 + 23 * Math.cos(a), cy: 60 + 23 * Math.sin(a), r: 6 }, 12 + i);
+	}
+	shape("circle", { cx: 54, cy: 60, r: 10, fill: "#222833" });
+	shape("rect", { x: 22, y: 116, width: 66, height: 66, rx: 10, fill: "#14171e", stroke: "#262b35" });
+	shape("rect", { x: 18, y: 214, width: 76, height: 26, rx: 5, fill: "#14171e", stroke: "#262b35" });
+}
+
+let playing = null;
+function frame(now) {
+	let e = playing && draft && effectById(playing.id);
+	const age = e ? Math.max(0, now - playing.start) : 0;
+	if (e && age > e.times * e.periodMs) { playing = e = null; }
+	const lit = e ? draft.zones[e.zone] ?? draft.zones.all : [];
+	for (const { node, led, paint } of parts) {
+		let color = "#cfd6e4";
+		let level = 0.28;
+		const on = lit.includes(led);
+		if (on) {
+			const phase = (age % e.periodMs) / e.periodMs;
+			color = screen(e.color2 && Math.floor(age / e.periodMs) % 2 === 1 ? e.color2 : e.color);
+			// A mesma curva do gabinete.
+			level = e.style === "blink" ? (phase < 0.5 ? 1 : 0.06) : 0.25 + 0.75 * (1 - Math.cos(2 * Math.PI * phase)) / 2;
+		}
+		node.setAttribute(paint, color);
+		node.style.opacity = level;
+		node.style.filter = on ? `drop-shadow(0 0 5px ${color})` : "none";
+	}
+	const title = e ? e.name : "Seu efeito original";
+	if ($("now").textContent !== title) { $("now").textContent = title; }
+	const sub = e ? summary(e) : "Clique em ▶ para ver um efeito";
+	if ($("nowsub").textContent !== sub) { $("nowsub").textContent = sub; }
+	requestAnimationFrame(frame);
+}
+
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+	view = b.dataset.view;
+	history.replaceState(null, "", `#${view}`);
+	draw();
+});
+$("enabled").onclick = () => { draft.enabled = !draft.enabled; draw(); };
+$("brightness").oninput = (event) => {
+	draft.brightness = Number(event.target.value);
+	$("brightnessValue").textContent = `${draft.brightness}%`;
+	drawFooter();
+};
+$("save").onclick = save;
+$("discard").onclick = () => load().catch((error) => say(error.message, true));
+$("reset").onclick = () => {
+	draft = structuredClone(defaults);
+	expanded = null;
+	closeRule();
+	draw();
+	say("Padrão carregado. Clique em Salvar para valer, ou em Descartar.");
+};
+addEventListener("keydown", (event) => { if (event.key === "Escape" && editing) { closeRule(); } });
+addEventListener("beforeunload", (event) => { if (draft && dirty()) { event.preventDefault(); } });
+
+buildCase();
+requestAnimationFrame(frame);
+load().then(refresh).catch((error) => say(`Não deu para carregar: ${error.message}`, true));
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

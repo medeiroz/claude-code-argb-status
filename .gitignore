@@ -1,0 +1,7 @@
+# Copias de seguranca desta maquina (registro, configuracoes, plugin de terceiros): nunca publicar.
+backup/
+.claude/
+node_modules/
+*.log
+*.tmp
+.env*
