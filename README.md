@@ -48,9 +48,20 @@ Claude Code ── hooks ──► serviço local (127.0.0.1:17918) ── UDP 1
 - `signalrgb/`: plugin próprio da controladora. Pinta a camada por cima do efeito; sem mensagens por meio segundo, o efeito reaparece sozinho.
 - `tools/enviar-camada.mjs`: manda uma cor ao plugin, para teste.
 
-Os hooks apenas observam: não aprovam, negam nem atrasam o Claude Code. Prompts, comandos e respostas não saem
-do processo do hook; o serviço recebe nome do evento, sessão, pasta e nome da ferramenta, e guarda em
-`seen.json` as pastas e ferramentas vistas, para a página oferecer como opção.
+Os hooks apenas observam: nunca aprovam nem negam nada.
+
+- **Abertura da sessão e cada mensagem sua** rodam um processo curto, que liga o serviço se ele estiver parado.
+  A abertura espera por ele.
+- **Todos os outros eventos** o Claude Code entrega direto ao serviço por HTTP, sem abrir processo. Ele espera a
+  resposta, que leva milissegundos (limite de 2 s).
+- O relógio das luzes só roda enquanto há um efeito tocando.
+
+### Privacidade
+
+Na entrega por HTTP, o serviço **recebe o evento inteiro**, com mensagens, comandos e resultados de ferramentas.
+Tudo acontece neste computador (`127.0.0.1`). Ele aproveita nome do evento, sessão, pasta, nome da ferramenta e uma
+impressão digital da chamada, e descarta o resto sem gravar. Em `seen.json` ficam só as pastas e ferramentas vistas,
+para a página oferecer como opção.
 
 ## Instalar e remover
 
@@ -85,6 +96,9 @@ npm test
 ## Limites
 
 - Só funciona com o SignalRGB aberto.
+- Se o serviço cair no meio de uma resposta, o Claude Code segue normalmente, mas mostra avisos de erro de hook até
+  a sua próxima mensagem, que o religa.
+- A porta 17918 está escrita em `plugin/hooks/hooks.json`. Se outro programa a ocupar, é ele que recebe os eventos.
 - Interromper o Claude no meio não gera evento de término.
 - Se você recusar um pedido ou fechar uma pergunta com Esc, o laranja termina os pulsos e para.
 - Efeito que repete (permissão, por exemplo) pode durar até o comando aprovado terminar.

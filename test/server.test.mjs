@@ -116,6 +116,83 @@ test("previews an effect on request, even during quiet hours", async (t) => {
 	assert.equal((await request(s.httpPort, "POST", "/test", { body: { effect: "nada" } })).status, 404);
 });
 
+// O que o Claude Code entrega num hook HTTP: o evento inteiro, com o conteudo da conversa.
+const hookInput = (name, extra = {}) => ({
+	hook_event_name: name, session_id: "h1", cwd: "C:/a", tool_name: "Bash",
+	tool_input: { command: "segredo-comando" }, transcript_path: "segredo-caminho", ...extra,
+});
+
+test("takes the hook input straight from Claude Code, answers nothing and keeps no content", async (t) => {
+	const s = await setup(t);
+	const reply = await request(s.httpPort, "POST", "/hook", { body: hookInput("PermissionRequest", { prompt: "segredo-mensagem" }) });
+	// Qualquer texto na resposta seria lido pelo Claude Code como decisao ou erro.
+	assert.deepEqual([reply.status, reply.text], [204, ""]);
+	assert.match(await until(() => s.lights.packets[0]), /^CARG1:500:590a00ff/);
+	const state = (await request(s.httpPort, "GET", "/state")).text;
+	const config = (await request(s.httpPort, "GET", "/config")).text;
+	const stored = readFileSync(join(s.home, "seen.json"), "utf8");
+	for (const text of [state, config, stored]) { assert.equal(text.includes("segredo"), false); }
+});
+
+test("the answer delivered by HTTP ends the wait, even with a very large result", async (t) => {
+	const s = await setup(t);
+	await request(s.httpPort, "POST", "/hook", { body: hookInput("PermissionRequest") });
+	const reply = await request(s.httpPort, "POST", "/hook", { body: hookInput("PostToolUse", { tool_response: "x".repeat(2_000_000) }) });
+	assert.equal(reply.status, 204);
+	assert.equal((await request(s.httpPort, "GET", "/state")).json.sessions[0].effect, null);
+});
+
+test("a hook the service cannot read never turns into an error in the conversation", async (t) => {
+	const s = await setup(t);
+	for (const body of ["{", "null", "[1]", '{"tool_input":1}']) {
+		assert.equal((await request(s.httpPort, "POST", "/hook", { body })).status, 204, body);
+	}
+	assert.equal((await request(s.httpPort, "GET", "/health")).status, 200);
+});
+
+test("other sites cannot post hooks", async (t) => {
+	const s = await setup(t);
+	const crossSite = await request(s.httpPort, "POST", "/hook", { body: hookInput("Stop"), headers: { origin: "https://evil.example" } });
+	const rebinding = await request(s.httpPort, "POST", "/hook", { body: hookInput("Stop"), headers: { host: "evil.example" } });
+	assert.deepEqual([crossSite.status, rebinding.status], [403, 403]);
+});
+
+test("counts how the events arrived", async (t) => {
+	const s = await setup(t);
+	await s.send("SessionStart");
+	await request(s.httpPort, "POST", "/hook", { body: hookInput("Stop") });
+	await request(s.httpPort, "POST", "/hook", { body: "{" });
+	assert.deepEqual((await request(s.httpPort, "GET", "/state")).json.received, { command: 1, http: 1 });
+});
+
+test("the lights clock only runs while something is playing, and wakes up again", async (t) => {
+	const s = await setup(t);
+	const idle = async () => (await request(s.httpPort, "GET", "/state")).json.idle;
+	assert.equal(await idle(), true);
+	for (const turn of [1, 2]) {
+		const count = s.lights.packets.length;
+		await s.send("PermissionRequest", { tool: "Bash" });
+		await until(() => s.lights.packets.length > count);
+		assert.equal(await idle(), false, `volta ${turn}`);
+		await s.send("PostToolUse", { tool: "Bash" });
+		await until(idle);
+	}
+});
+
+test("the clock stops by itself when an effect or a preview ends", async (t) => {
+	const s = await setup(t);
+	const idle = async () => (await request(s.httpPort, "GET", "/state")).json.idle;
+	const short = DEFAULTS.effects.map((e) => ({ ...e, times: 1, periodMs: 200 }));
+	await request(s.httpPort, "POST", "/test", { body: { effect: "done", config: { effects: short } } });
+	await until(() => s.lights.packets[0]);
+	await until(idle);
+	writeFileSync(join(s.home, "config.json"), JSON.stringify({ effects: short }));
+	await sleep(250);
+	await s.send("Stop");
+	assert.equal(await idle(), false);
+	await until(idle);
+});
+
 test("serves the configuration page", async (t) => {
 	const s = await setup(t);
 	const page = await request(s.httpPort, "GET", "/");

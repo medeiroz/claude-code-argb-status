@@ -1,5 +1,5 @@
 // Reduz a entrada de um hook ao minimo que as luzes precisam.
-// Prompts, comandos e respostas ficam de fora: nunca saem do processo do hook.
+// Prompts, comandos e respostas ficam de fora: nada alem deste resumo e guardado.
 import { createHash } from "node:crypto";
 
 const STEP_TOOLS = new Set(["mcp__ccd_turn__update_plan"]);

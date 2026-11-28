@@ -5,13 +5,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -25,8 +21,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
             ],
-            "timeout": 10,
-            "async": true
+            "timeout": 5
           }
         ]
       }
@@ -50,13 +45,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -65,13 +56,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -80,13 +67,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -95,13 +78,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -110,13 +89,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -125,13 +100,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -140,13 +111,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -155,13 +122,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -170,13 +133,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -185,13 +144,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -200,13 +155,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -215,13 +166,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -230,13 +177,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -245,13 +188,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -260,13 +199,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -275,13 +210,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -290,13 +221,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -305,13 +232,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -320,13 +243,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -335,13 +254,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -350,13 +265,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -365,13 +276,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -380,13 +287,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 10,
-            "async": true
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 2
           }
         ]
       }
@@ -395,12 +298,9 @@
       {
         "hooks": [
           {
-            "type": "command",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs"
-            ],
-            "timeout": 2
+            "type": "http",
+            "url": "http://127.0.0.1:17918/hook",
+            "timeout": 1
           }
         ]
       }

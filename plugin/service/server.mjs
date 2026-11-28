@@ -9,22 +9,25 @@ import { DEFAULTS, EVENTS, REPEATABLE, TOOL_EVENTS, loadConfig, mergeConfig, sav
 import { createEngine } from "./engine.mjs";
 import { encode, render } from "./frame.mjs";
 import { createSeen } from "./seen.mjs";
+import { summarize } from "./summarize.mjs";
 
 const TICK_MS = 40;
 const TTL_MS = 500;
 const MAX_BODY = 256 * 1024;
+// Um hook traz o resultado da ferramenta junto (arquivos lidos, capturas de tela).
+const MAX_HOOK = 64 * 1024 * 1024;
 const PAGE = new URL("./web/index.html", import.meta.url);
 
-function readBody(req) {
+function readBody(req, limit = MAX_BODY) {
 	return new Promise((resolve, reject) => {
 		let size = 0;
 		const chunks = [];
 		req.on("data", (chunk) => {
 			size += chunk.length;
-			if (size <= MAX_BODY) { chunks.push(chunk); }
+			if (size <= limit) { chunks.push(chunk); }
 		});
 		req.on("end", () => {
-			if (size > MAX_BODY) { return reject(Object.assign(new Error("corpo grande demais"), { status: 413 })); }
+			if (size > limit) { return reject(Object.assign(new Error("corpo grande demais"), { status: 413 })); }
 			try {
 				const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 				if (value === null || typeof value !== "object" || Array.isArray(value)) { throw new Error("esperado um objeto"); }
@@ -51,14 +54,29 @@ export async function startService({ home, httpPort, udpPort, reloadMs = 2000, o
 		const next = loadConfig(file);
 		// Um arquivo com erro nao derruba a configuracao que estava funcionando.
 		loaded = next.errors.length ? { config: loaded.config, errors: next.errors } : next;
+		wake();
 	};
 
 	const engine = createEngine(() => loaded.config);
 	const seenValues = createSeen(join(home, "seen.json"));
+	const received = { command: 0, http: 0 };
 	let preview = null;
+	let ticker = null;
 
 	const udp = dgram.createSocket("udp4");
 	udp.on("error", () => { /* sem o plugin ouvindo, os avisos apenas se perdem */ });
+
+	// O relogio das luzes so roda enquanto ha algo tocando.
+	function wake() {
+		ticker ??= setInterval(tick, TICK_MS);
+	}
+
+	function accept(event) {
+		const now = Date.now();
+		engine.handle({ ...event, ts: Number.isFinite(event.ts) ? Math.min(event.ts, now) : now }, now);
+		seenValues.record(event);
+		wake();
+	}
 
 	function tick() {
 		const now = Date.now();
@@ -73,6 +91,11 @@ export async function startService({ home, httpPort, udpPort, reloadMs = 2000, o
 		const leds = render(view, now, config);
 		if (leds && leds.some((c) => c !== "00000000")) {
 			udp.send(encode(leds, TTL_MS), udpPort, "127.0.0.1");
+		}
+		// Nada tocando: so um novo evento, teste ou configuracao muda isso, e todos religam o relogio.
+		if (view.items.length === 0) {
+			clearInterval(ticker);
+			ticker = null;
 		}
 	}
 
@@ -100,7 +123,7 @@ export async function startService({ home, httpPort, udpPort, reloadMs = 2000, o
 				return reply(200, { ok: true, app: "argb-status" });
 			case "GET /state": {
 				const now = Date.now();
-				return reply(200, { sessions: engine.sessions(now), view: engine.view(now), errors: loaded.errors, file });
+				return reply(200, { sessions: engine.sessions(now), view: engine.view(now), errors: loaded.errors, file, idle: ticker === null, received });
 			}
 			case "GET /config":
 				reload();
@@ -126,10 +149,17 @@ export async function startService({ home, httpPort, udpPort, reloadMs = 2000, o
 				return reply(200, { errors: [], revision: revision() });
 			}
 			case "POST /event": {
-				const event = await readBody(req);
-				const now = Date.now();
-				engine.handle({ ...event, ts: Number.isFinite(event.ts) ? Math.min(event.ts, now) : now }, now);
-				seenValues.record(event);
+				accept(await readBody(req));
+				received.command++;
+				return reply(204);
+			}
+			case "POST /hook": {
+				// O Claude Code entrega o evento inteiro; so o resumo e guardado. A resposta e sempre vazia:
+				// um erro viraria aviso na conversa e um texto poderia ser lido como decisao.
+				try {
+					accept(summarize(await readBody(req, MAX_HOOK), Date.now()));
+					received.http++;
+				} catch { /* evento ilegivel: as luzes apenas nao reagem */ }
 				return reply(204);
 			}
 			case "POST /test": {
@@ -142,6 +172,7 @@ export async function startService({ home, httpPort, udpPort, reloadMs = 2000, o
 				if (!definition) { return reply(404, { error: "efeito desconhecido" }); }
 				const now = Date.now();
 				preview = { effect, since: now, until: now + definition.times * definition.periodMs, config: tried };
+				wake();
 				return reply(204);
 			}
 			case "POST /shutdown":
@@ -164,15 +195,13 @@ export async function startService({ home, httpPort, udpPort, reloadMs = 2000, o
 		server.listen(httpPort, "127.0.0.1", resolve);
 	});
 
-	const timers = [
-		setInterval(tick, TICK_MS),
-		setInterval(() => { if (modified() !== seen) { reload(); } }, reloadMs),
-	];
+	const watcher = setInterval(() => { if (modified() !== seen) { reload(); } }, reloadMs);
 
 	let closing = null;
 	function close() {
 		closing ??= new Promise((resolve) => {
-			timers.forEach(clearInterval);
+			clearInterval(watcher);
+			clearInterval(ticker);
 			udp.close();
 			server.close(() => resolve());
 			server.closeAllConnections();
