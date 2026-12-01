@@ -1,0 +1,112 @@
+name: Release
+
+# Builds the Windows installer, tries it, and publishes a GitHub Release.
+# - Push to main: publishes v<MAJOR.MINOR>.<run number>, MAJOR.MINOR coming from
+#   Cargo.toml. The workflow creates the tag itself. Pushes that only touch
+#   documentation publish nothing.
+# - Tag `v*` pushed by hand: publishes that version.
+# - Manual run: builds the installer as an artifact, no Release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  workflow_dispatch:
+
+# A newer push to main cancels the build in progress, which then publishes
+# nothing. Tag builds are never cancelled.
+concurrency:
+  group: release-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The one source of the version: the .exe, the installer and the tag use it.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            base=$(grep -m1 -E '^version[[:space:]]*=' Cargo.toml | sed -E 's/^version[[:space:]]*=[[:space:]]*"([0-9]+)\.([0-9]+)\..*$/\1.\2/')
+            version="$base.$GITHUB_RUN_NUMBER"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "invalid version '$version'" >&2; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version"
+
+  build:
+    name: Installer
+    needs: version
+    runs-on: windows-latest
+    env:
+      # The .exe must run on a machine without the Visual C++ runtime.
+      RUSTFLAGS: -C target-feature=+crt-static
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - run: cargo test --locked
+      - run: node --test test/plugin-signalrgb.test.mjs
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./installer/build.ps1 -Version $env:VERSION
+
+      - name: Install, upgrade and uninstall it
+        shell: pwsh
+        run: ./installer/test.ps1 -Setup "target/installer/ClaudeCodeArgbStatus-Setup-$env:VERSION.exe"
+
+      # archive: false uploads the .exe as-is, not zipped.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: target/installer/ClaudeCodeArgbStatus-Setup-*.exe
+          archive: false
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [version, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: v${{ needs.version.outputs.version }}
+          make_latest: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/ClaudeCodeArgbStatus-Setup-*.exe
+          body: |
+            Download `ClaudeCodeArgbStatus-Setup-${{ needs.version.outputs.version }}.exe` and run it. It does not ask for administrator rights.
+
+            Needs SignalRGB and a COLORFUL CVN B850M GAMING FROZEN V14A motherboard (see the README).
+
+            The installer is not signed: if Windows shows the SmartScreen warning, click "More info" and then "Run anyway".

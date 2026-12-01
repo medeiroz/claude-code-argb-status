@@ -1,117 +1,126 @@
-# claude-code-argb-status
+# Claude Code ARGB Status
 
-As luzes do gabinete mostram o que as sessões do Claude Code estão fazendo e voltam ao seu efeito.
-O plugin do Claude Code se chama `argb-status`.
+**English** · [Português](README.pt-BR.md)
 
-## Antes de instalar
+A Windows tray app that shows what your [Claude Code](https://code.claude.com/docs) sessions are doing on the
+ARGB lights of your PC case, through [SignalRGB](https://signalrgb.com/). It pulses orange when Claude needs you,
+green when it finishes, blue when a step or a sub-agent is done, and gives the lights back to the effect you
+chose in SignalRGB.
 
-> **Feito para uma montagem específica.** O plugin do SignalRGB só controla a placa-mãe COLORFUL CVN B850M GAMING
-> FROZEN V14A (USB `2F4C:1013`), com todos os LEDs ligados nas posições 120 a 139 da controladora. Em outro
-> hardware é preciso adaptar `signalrgb/ARGB_Status_Colorful.js` e as zonas em `plugin/service/config.mjs`.
+> Independent project, not affiliated with Anthropic, SignalRGB or COLORFUL. Made for **one setup**: the
+> COLORFUL CVN B850M GAMING FROZEN V14A motherboard (USB `2F4C:1013`) with all its lights on positions 120 to
+> 139 of the controller. For other hardware, adapt `signalrgb/ARGB_Status_Colorful.js` and the zones in
+> `src/config.rs`.
 
-Precisa de Windows, [SignalRGB](https://signalrgb.com/), [Node.js](https://nodejs.org/) e
-[Claude Code](https://code.claude.com/docs).
+## Install
 
-## Como se configura
+1. Download `ClaudeCodeArgbStatus-Setup-<version>.exe` from the
+   [latest release](https://github.com/medeiroz/claude-code-argb-status/releases/latest).
+2. Run it. It does not ask for administrator rights.
 
-Você cria **efeitos** e escreve **regras** que dizem qual efeito cada momento acende.
+The installer is not signed: if Windows shows the SmartScreen warning, click "More info" and then "Run anyway".
 
-- Página: http://127.0.0.1:17918/
-- Comando no Claude Code: `/argb-status:config`
-- Arquivo: `%USERPROFILE%\.argb-status\config.json`
+It copies the program, starts it with Windows, installs the SignalRGB plugin (restarting SignalRGB if the plugin
+changed) and registers the Claude Code plugin with the `claude` command. If `claude` is not found, the plugin
+files are still written and the command to run by hand is in `%USERPROFILE%\.argb-status\app.log`.
 
-Um efeito tem cor (uma ou duas), movimento (pulsar ou piscar), velocidade, quantas vezes e onde acende. A ordem da
-lista é a prioridade. Uma regra escolhe o momento (hook), as ferramentas ou o tipo, o efeito e, nos momentos que têm
-fim, se ele repete enquanto durar.
+To update, install the new version over the old one. To remove it, use "Installed apps" in Windows; your settings
+stay in `%USERPROFILE%\.argb-status`.
 
-## Regras padrão
+## Use
 
-| Quando | Efeito | Dura |
+| When | Light | Lasts |
 |---|---|---|
-| Pergunta, plano para aprovar, permissão, formulário de conector | Atenção: laranja | 8 pulsos (12 s); sai antes se você responder |
-| Terminou | Pronto: verde | 3 pulsos (2,1 s) |
-| Terminou com tarefa em segundo plano | Pronto, mas segue: verde e azul | 4 pulsos (2,8 s) |
-| Subagente, tarefa ou etapa concluída | Etapa: azul | 3 pulsos (2,1 s) |
-| Erro da API | Erro: vermelho | 5 pulsos (3,5 s) |
-| Limite de uso | Limite de uso: roxo | 5 pulsos (7,5 s) |
-| Resumindo a conversa | Resumindo: roxo escuro | repete até terminar, máx. 3 min |
+| A question, a plan to approve, a permission request or a form | orange pulses | 8 pulses (12 s); ends sooner when you answer |
+| Claude finished | green pulses | 3 pulses (2.1 s) |
+| Finished with a task still running in the background | green and blue pulses | 4 pulses (2.8 s) |
+| A sub-agent, a task or a step of the task list finished | blue pulses | 3 pulses (2.1 s) |
+| API error | red pulses | 5 pulses (3.5 s) |
+| Usage limit | purple pulses | 5 pulses (7.5 s) |
+| Summarising the conversation (`/compact`) | dark purple pulses | while it runs, at most 3 min |
 
-Várias sessões: por padrão aparece o efeito mais alto na lista. Há também revezamento e fatias do anel.
+Every effect pulses and gives the lights back; nothing stays on.
 
-## Como funciona
+The tray icon: click it to open the settings page (`http://127.0.0.1:17918/`); right-click for **Open settings**,
+**Start with Windows** and **Quit**. Quit stops the app; it comes back with the next Claude Code session or
+message. To silence the lights for good, switch "Alerts on" off on the page.
+
+In Claude Code, `/argb-status:config` helps you change the settings by asking.
+
+### Effects and rules
+
+You create **effects** (colour, one or two; pulse or blink; speed; how many times; where) and **rules** that say
+which effect each moment lights: pick the hook, the tools (`mcp__server__*` takes a whole connector) or the kind,
+and whether the effect repeats while the situation lasts. The order of the effects is their priority. Settings are
+saved in `%USERPROFILE%\.argb-status\config.json`, which only holds what differs from the defaults.
+
+## Footprint
+
+Measured on the release build: about **2 MB of private memory** (11 MB in Task Manager) with the tray icon, no
+processor use while idle, 0.16 ms of processor per event, and a 60 MB tool result is read as a stream without
+growing. Claude Code delivers its events straight to the program over HTTP; only the start of a session and each
+message of yours run the `.exe` once, to start the app if it is not running. The lights' 40 ms clock exists only
+while an effect plays.
+
+## Privacy
+
+Claude Code delivers each event whole, with the conversation's content, to the program on `127.0.0.1`. The program
+uses the event name, the session, the folder, the tool name and a fingerprint of the call, and discards the rest
+without writing it. `seen.json` keeps only the tool names and folders seen, to offer them as choices. If another
+program takes port 17918 while this one is not running, that program would receive the events.
+
+## How it works
 
 ```
-Claude Code ── hooks ──► serviço local (127.0.0.1:17918) ── UDP 17917 ──► plugin no SignalRGB ──► LEDs
+Claude Code ── hooks ──► argb-status.exe (127.0.0.1:17918) ── UDP 17917 ──► SignalRGB plugin ──► LEDs
 ```
 
-- `plugin/`: plugin do Claude Code (hooks, serviço em Node, página e comando de configuração).
-- `signalrgb/`: plugin próprio da controladora. Pinta a camada por cima do efeito; sem mensagens por meio segundo, o efeito reaparece sozinho.
-- `tools/enviar-camada.mjs`: manda uma cor ao plugin, para teste.
+- `src/`: the program. `config`, `rules`, `engine` and `frame` are plain logic; `server` is the local service;
+  `hookcmd` is the command hook; `setup` registers the plugins; `win/` is the tray, start with Windows and the
+  single instance.
+- `plugin/`: the Claude Code plugin (hooks, the settings command). `setup` writes it with the path of the `.exe`.
+- `signalrgb/`: the plugin that paints the layer over the effect; without messages for half a second, the effect
+  returns by itself. Only the SignalRGB must be open.
+- `web/index.html`: the settings page, built into the `.exe`.
 
-Os hooks apenas observam: nunca aprovam nem negam nada.
+The hooks only observe: they never approve or deny anything.
 
-- **Abertura da sessão e cada mensagem sua** rodam um processo curto, que liga o serviço se ele estiver parado.
-  A abertura espera por ele.
-- **Todos os outros eventos** o Claude Code entrega direto ao serviço por HTTP, sem abrir processo. Ele espera a
-  resposta, que leva milissegundos (limite de 2 s).
-- O relógio das luzes só roda enquanto há um efeito tocando.
+## Build
 
-### Privacidade
-
-Na entrega por HTTP, o serviço **recebe o evento inteiro**, com mensagens, comandos e resultados de ferramentas.
-Tudo acontece neste computador (`127.0.0.1`). Ele aproveita nome do evento, sessão, pasta, nome da ferramenta e uma
-impressão digital da chamada, e descarta o resto sem gravar. Em `seen.json` ficam só as pastas e ferramentas vistas,
-para a página oferecer como opção.
-
-## Instalar e remover
+Requires Rust on Windows.
 
 ```powershell
-git clone https://github.com/medeiroz/claude-code-argb-status.git
+cargo test
+cargo build --release
+./installer/build.ps1            # installer; requires PowerShell 7 and Inno Setup 6
 ```
 
-```powershell
-cd claude-code-argb-status
+The SignalRGB plugin's test runs on Node: `node --test test/plugin-signalrgb.test.mjs`.
+
+With the GNU toolchain (`x86_64-pc-windows-gnu`), if Rust cannot find the MinGW tools, point to them in
+`.cargo/config.toml` (a local file, kept out of Git):
+
+```toml
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-Cdlltool=C:/path/to/mingw64/bin/dlltool.exe"]
+
+[env]
+WINDRES = "C:/path/to/mingw64/bin/windres.exe"
+AR = "C:/path/to/mingw64/bin/ar.exe"
 ```
 
-```powershell
-pwsh -File install.ps1
-```
+Without `windres`, the locally built `.exe` has no icon and no version information.
 
-```powershell
-pwsh -File uninstall.ps1
-```
+The icon is drawn in `src/icon.rs`; after changing it, run `cargo test write_app_icon -- --ignored` to update
+`assets/app.ico`.
 
-A instalação copia tudo para `%USERPROFILE%\.argb-status\app` e guarda o plugin anterior em
-`%USERPROFILE%\.argb-status\backup`.
+## Releasing
 
-No SignalRGB, o dispositivo tem três ajustes: ligar/desligar os avisos, limite de energia (padrão 35% do branco
-total, para o conector não amarelar o branco) e cor ao desligar.
+Every push to `main` that changes more than documentation publishes the release `v<major.minor>.<number>`, with
+`major.minor` taken from `Cargo.toml` and the number increasing on its own. To go from 0.4 to 0.5, change the
+version in `Cargo.toml`. There is no need to create tags by hand.
 
-## Testes
+## License
 
-```powershell
-npm test
-```
-
-## Limites
-
-- Só funciona com o SignalRGB aberto.
-- Se o serviço cair no meio de uma resposta, o Claude Code segue normalmente, mas mostra avisos de erro de hook até
-  a sua próxima mensagem, que o religa.
-- A porta 17918 está escrita em `plugin/hooks/hooks.json`. Se outro programa a ocupar, é ele que recebe os eventos.
-- Interromper o Claude no meio não gera evento de término.
-- Se você recusar um pedido ou fechar uma pergunta com Esc, o laranja termina os pulsos e para.
-- Efeito que repete (permissão, por exemplo) pode durar até o comando aprovado terminar.
-- Sessões na nuvem ou em outra máquina não alcançam este PC.
-- Feito para esta montagem: todos os LEDs respondem nas posições 120 a 139 da controladora. Se os cabos forem
-  divididos entre conectores, o mapa do plugin precisa ser refeito.
-- `WorktreeCreate`, `WorktreeRemove`, `PreSkillShellCommand`, `PreModelSwitch`, `MessageDisplay`, `FileChanged`
-  e `Setup` ficam de fora: podem bloquear ou substituir funções, são muito frequentes ou não se aplicam.
-
-## Créditos e licença
-
-O protocolo da controladora foi aprendido com o plugin da comunidade do SignalRGB para placas-mãe chinesas
-(nollie/chinese-motherboard); o plugin deste repositório foi escrito do zero. Projeto independente, sem vínculo com
-Anthropic, SignalRGB ou Colorful.
-
-[MIT](LICENSE)
+[MIT](LICENSE). The controller's protocol was learned from the SignalRGB community plugin for Chinese
+motherboards (nollie/chinese-motherboard); the plugin in this repository was written from scratch.

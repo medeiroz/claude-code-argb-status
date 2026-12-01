@@ -5,3 +5,8 @@ node_modules/
 *.log
 *.tmp
 .env*
+
+# Rascunhos da sessao de criacao e arquivos locais
+_rascunhos/
+/target
+/.cargo/

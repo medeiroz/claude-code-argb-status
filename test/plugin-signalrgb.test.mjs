@@ -1,11 +1,14 @@
 // O plugin roda dentro do SignalRGB; aqui o "device" e o modulo UDP sao simulados.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { tempHome } from "./helpers.mjs";
-import { encode } from "../plugin/service/frame.mjs";
+
+const tempHome = () => mkdtempSync(join(tmpdir(), "argb-"));
+// The packet the program sends (see `encode` in src/frame.rs).
+const encode = (leds, ttl) => `CARG1:${ttl}:${leds.join("")}`;
 
 const source = readFileSync(new URL("../signalrgb/ARGB_Status_Colorful.js", import.meta.url), "utf8")
 	.replace('import udp from "@SignalRGB/udp";', "const udp = globalThis.__udp;");

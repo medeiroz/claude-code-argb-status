@@ -1,0 +1,35 @@
+name: CI
+
+# Tests and lints every push and pull request; can also be started manually.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# A newer run for the same ref supersedes an in-progress one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The .exe must run on a machine without the Visual C++ runtime.
+  RUSTFLAGS: -C target-feature=+crt-static
+
+jobs:
+  test:
+    name: Test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # The SignalRGB plugin is JavaScript, run by SignalRGB; its test uses Node.
+      - run: node --test test/plugin-signalrgb.test.mjs
