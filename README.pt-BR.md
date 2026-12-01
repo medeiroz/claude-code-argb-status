@@ -57,8 +57,8 @@ ficam em `%USERPROFILE%\.argb-status\config.json`, que só guarda o que difere d
 
 ## Consumo
 
-Medido no build de release: cerca de **2 MB de memória privada** (11 MB no Gerenciador de Tarefas) com o ícone
-da bandeja, nenhum processador parado, 0,16 ms de processador por evento, e o resultado de uma ferramenta de
+Medido no build de release com o ícone da bandeja: cerca de **2 MB de memória** (1,8 MB na coluna Memória do
+Gerenciador de Tarefas; 11 MB contando as páginas compartilhadas com o Windows), nenhum processador parado, 0,16 ms de processador por evento, e o resultado de uma ferramenta de
 60 MB é lido em fluxo sem crescer. O Claude Code entrega os eventos direto ao programa por HTTP; só a abertura da
 sessão e cada mensagem sua rodam o `.exe` uma vez, para iniciar o app se ele não estiver rodando. O relógio de
 40 ms das luzes só existe enquanto um efeito toca.

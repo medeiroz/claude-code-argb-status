@@ -1,8 +1,8 @@
 # App em Rust: bandeja, serviço e hooks sem Node
 
 Data: 2026-12-01 · Status: implementado (aprovado com "Sim, seguir"). Medido no build de release: 2,2 MB de memória
-privada com o serviço (2,3 MB com a bandeja), 11 MB no Gerenciador de Tarefas, 0% de processador parado, evento de
-60 MB lido em fluxo sem crescer.
+privada com o serviço e 2,5 MB com a bandeja (1,8 MB na coluna Memória do Gerenciador de Tarefas; 11 MB contando as
+páginas compartilhadas), 0% de processador parado, evento de 60 MB lido em fluxo sem crescer.
 
 ## Intenção
 
@@ -24,7 +24,7 @@ Meta do app completo, a medir no fim: **até 4 MB privados parado**, sem tempori
 
 ## Fora do escopo
 
-Auto atualização (o `mchose` ainda a desenvolve; atualiza-se instalando por cima). Janela própria em Slint: a
+Auto atualização (atualiza-se instalando por cima). Janela própria em Slint: a
 configuração continua sendo a página no navegador. Linux e macOS. Assinatura digital.
 
 ## Abordagens consideradas

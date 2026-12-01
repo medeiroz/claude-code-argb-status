@@ -13,7 +13,7 @@ Um serviço local (só em 127.0.0.1) guarda o que está tocando em cada sessão 
 - Sessões e o que está aceso: `GET http://127.0.0.1:17918/state`
 - Testar um efeito no gabinete: `POST http://127.0.0.1:17918/test` com `{"effect": "attention"}` e `Content-Type: application/json`
 
-Se o serviço não responder, ele volta sozinho no próximo evento do Claude Code.
+Se o serviço não responder, ele volta sozinho na próxima sessão ou mensagem do Claude Code (também a bandeja do programa o inicia junto com o Windows).
 
 ## Como alterar
 

@@ -56,8 +56,8 @@ saved in `%USERPROFILE%\.argb-status\config.json`, which only holds what differs
 
 ## Footprint
 
-Measured on the release build: about **2 MB of private memory** (11 MB in Task Manager) with the tray icon, no
-processor use while idle, 0.16 ms of processor per event, and a 60 MB tool result is read as a stream without
+Measured on the release build with the tray icon: about **2 MB of memory** (1.8 MB in Task Manager's Memory
+column; 11 MB if you count the pages shared with Windows), no processor use while idle, 0.16 ms of processor per event, and a 60 MB tool result is read as a stream without
 growing. Claude Code delivers its events straight to the program over HTTP; only the start of a session and each
 message of yours run the `.exe` once, to start the app if it is not running. The lights' 40 ms clock exists only
 while an effect plays.
