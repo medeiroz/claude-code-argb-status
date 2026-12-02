@@ -319,7 +319,7 @@ fn session_json(s: &crate::engine::SessionInfo) -> Value {
 /// Whether this build can look for updates: a release knows its own version, a local build has nothing to compare.
 /// Only the Windows build has the `--update` process.
 fn can_check() -> bool {
-    cfg!(windows) && update::release::current().is_some()
+    cfg!(windows) && update::can_check()
 }
 
 fn update_json(options: &UpdateOptions) -> Value {
