@@ -58,7 +58,7 @@ fn reports_the_sessions_it_is_following() {
 #[test]
 fn says_which_program_is_answering() {
     let s = start();
-    assert_eq!(get(s.port, "/health").json(), json!({ "ok": true, "app": "argb-status", "runtime": "rust", "version": argb_status::version() }));
+    assert_eq!(get(s.port, "/health").json(), json!({ "ok": true, "app": "argb-status", "runtime": "rust", "version": argb_status::version(), "canUpdate": can_check() }));
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn serves_the_configuration_page() {
 #[test]
 fn a_second_copy_cannot_take_the_same_port() {
     let s = start();
-    let other = Service::start(Options { home: s.home.clone(), http_port: s.port, udp_port: s.lights.port, on_shutdown: None });
+    let other = Service::start(Options { home: s.home.clone(), http_port: s.port, udp_port: s.lights.port, on_shutdown: None, on_update_changed: None });
     assert_eq!(other.err().map(|e| e.kind()), Some(std::io::ErrorKind::AddrInUse));
 }
 
@@ -333,7 +333,102 @@ fn previews_unsaved_settings_without_writing_them() {
 fn a_receiver_helper_is_dropped_cleanly() {
     let port = free_port();
     let lights = Receiver::new();
-    let service = Service::start(Options { home: temp_dir(), http_port: port, udp_port: lights.port, on_shutdown: None }).unwrap();
+    let service = Service::start(Options { home: temp_dir(), http_port: port, udp_port: lights.port, on_shutdown: None, on_update_changed: None }).unwrap();
     service.close();
     assert!(request(port, "GET", "/health", None, &[]).is_err(), "the port is released");
+}
+
+// ---------- updates ----------
+
+/// A test build has no `APP_VERSION`, so it cannot check; one built with it can.
+fn can_check() -> bool {
+    cfg!(windows) && argb_status::update::release::current().is_some()
+}
+
+fn update_file(s: &Running) -> std::path::PathBuf {
+    s.home.join("update-options.json")
+}
+
+#[test]
+fn update_options_start_on_and_a_test_build_cannot_check() {
+    let s = start();
+    let reply = get(s.port, "/update");
+    assert_eq!(reply.status, 200);
+    let body = reply.json();
+    assert_eq!((body["checkUpdates"].clone(), body["autoUpdate"].clone(), body["canCheck"].clone()), (json!(true), json!(true), json!(can_check())));
+    assert!(body["version"].is_string());
+    assert_eq!(get(s.port, "/health").json()["canUpdate"], can_check());
+}
+
+#[test]
+fn saved_update_options_are_read_back_and_stored_in_their_own_file() {
+    let s = start();
+    let reply = put(s.port, "/update", &json!({ "checkUpdates": true, "autoUpdate": false }), &[]);
+    assert_eq!(reply.status, 200);
+    let body = get(s.port, "/update").json();
+    assert_eq!((body["checkUpdates"].clone(), body["autoUpdate"].clone()), (json!(true), json!(false)));
+    let stored: Value = serde_json::from_str(&std::fs::read_to_string(update_file(&s)).unwrap()).unwrap();
+    assert_eq!(stored, json!({ "checkUpdates": true, "autoUpdate": false }));
+}
+
+#[test]
+fn bad_update_options_are_refused_and_nothing_is_written() {
+    let s = start();
+    assert_eq!(put(s.port, "/update", &json!({ "checkUpdates": true, "autoUpdate": true }), &[]).status, 200);
+    let before = std::fs::read_to_string(update_file(&s)).unwrap();
+    for body in [json!({ "checkUpdates": "sim", "autoUpdate": true }), json!([]), json!({ "checkUpdates": false }), json!({ "checkUpdates": 1, "autoUpdate": 0 }), json!(null)] {
+        let reply = put(s.port, "/update", &body, &[]);
+        assert_eq!(reply.status, 400, "{body}");
+    }
+    assert_eq!(std::fs::read_to_string(update_file(&s)).unwrap(), before, "the file is intact");
+
+    // With nothing saved yet, nothing appears either.
+    let fresh = start();
+    assert_eq!(put(fresh.port, "/update", &json!({ "checkUpdates": "sim" }), &[]).status, 400);
+    assert_eq!(put(fresh.port, "/update", &json!([]), &[]).status, 400);
+    assert!(!update_file(&fresh).exists());
+}
+
+#[test]
+fn saving_the_update_options_tells_the_tray_and_a_refused_save_does_not() {
+    let changes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter = changes.clone();
+    let port = free_port();
+    let lights = Receiver::new();
+    let service = Service::start(Options {
+        home: temp_dir(),
+        http_port: port,
+        udp_port: lights.port,
+        on_shutdown: None,
+        on_update_changed: Some(Box::new(move || {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        })),
+    })
+    .unwrap();
+    assert_eq!(put(port, "/update", &json!({ "checkUpdates": "sim" }), &[]).status, 400);
+    assert_eq!(changes.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert_eq!(put(port, "/update", &json!({ "checkUpdates": false, "autoUpdate": false }), &[]).status, 200);
+    assert_eq!(changes.load(std::sync::atomic::Ordering::SeqCst), 1);
+    service.close();
+}
+
+#[test]
+fn a_manual_check_is_refused_in_a_build_without_a_version() {
+    let s = start();
+    if can_check() {
+        return; // A real version would start `--update --now`: not something a test should do.
+    }
+    assert_eq!(post(s.port, "/update/check", &json!({})).status, 409);
+}
+
+#[test]
+fn the_update_routes_keep_the_host_origin_and_content_type_checks() {
+    let s = start();
+    let body = br#"{"checkUpdates":true,"autoUpdate":true}"#;
+    let rebinding = request(s.port, "GET", "/update", None, &[("Host", "evil.example")]).unwrap();
+    let cross_site_put = request(s.port, "PUT", "/update", Some(body), &[("Origin", "https://evil.example")]).unwrap();
+    let cross_site_check = request(s.port, "POST", "/update/check", Some(b"{}"), &[("Origin", "https://evil.example")]).unwrap();
+    let form = request(s.port, "PUT", "/update", Some(body), &[("Content-Type", "text/plain")]).unwrap();
+    assert_eq!([rebinding.status, cross_site_put.status, cross_site_check.status, form.status], [403, 403, 403, 415]);
+    assert!(!update_file(&s).exists(), "nothing was saved");
 }
