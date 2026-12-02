@@ -109,6 +109,15 @@ fn installs_the_signalrgb_plugin_and_says_when_nothing_changed() {
 }
 
 #[test]
+fn a_plugin_that_differs_only_in_line_endings_does_not_restart_signalrgb() {
+    // A build made on Windows carries the file with CRLF, one made elsewhere with LF: same plugin.
+    let (plugins, backup) = (temp_dir(), temp_dir().join("backup"));
+    std::fs::write(plugins.join("ARGB_Status_Colorful.js"), "// a\r\n// b\r\n").unwrap();
+    assert!(!install_signalrgb_plugin(&plugins, &backup, "// a\n// b\n").unwrap());
+    assert!(install_signalrgb_plugin(&plugins, &backup, "// a\n// c\n").unwrap(), "a real change still counts");
+}
+
+#[test]
 fn keeps_a_copy_of_the_community_plugin_it_replaces_and_gives_it_back() {
     let (plugins, backup) = (temp_dir(), temp_dir().join("backup"));
     std::fs::write(plugins.join("Colorful_Motherboard_Controller.js"), "// original").unwrap();

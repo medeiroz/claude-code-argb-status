@@ -77,7 +77,10 @@ pub fn install_signalrgb_plugin(plugins: &Path, backup: &Path, source: &str) -> 
         changed = true;
     }
     let ours = plugins.join(SIGNALRGB_FILE);
-    if std::fs::read_to_string(&ours).ok().as_deref() != Some(source) {
+    // Line endings are not a change: SignalRGB restarts to load a plugin, and builds made on different
+    // systems carry the same file with different endings.
+    let plain = |text: &str| text.replace("\r\n", "\n");
+    if std::fs::read_to_string(&ours).ok().map(|t| plain(&t)) != Some(plain(source)) {
         std::fs::write(&ours, source)?;
         changed = true;
     }
