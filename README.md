@@ -38,8 +38,10 @@ stay in `%USERPROFILE%\.argb-status`.
 | API error | red pulses | 5 pulses (3.5 s) |
 | Usage limit | purple pulses | 5 pulses (7.5 s) |
 | Summarising the conversation (`/compact`) | dark purple pulses | while it runs, at most 3 min |
+| Claude is working (from your message until it stops) | the case goes dark and a cyan light runs round the fans | while it works, at most 1 h |
 
-Every effect pulses and gives the lights back; nothing stays on.
+The alerts pulse and give the lights back. The running light is the one that stays: only while Claude works, and
+every other effect shows over it. To go without it, delete its rule on the settings page.
 
 The tray icon: click it to open the settings page (`http://127.0.0.1:17918/`); right-click for **Open settings**,
 **Start with Windows**, the version in use and **Quit**. The version also shows in the icon's tooltip and next to
@@ -52,7 +54,10 @@ In Claude Code, `/argb-status:config` helps you change the settings by asking.
 
 You create **effects** (colour, one or two; pulse or blink; speed; how many times; where) and **rules** that say
 which effect each moment lights: pick the hook, the tools (`mcp__server__*` takes a whole connector) or the kind,
-and whether the effect repeats while the situation lasts. The order of the effects is their priority. Settings are
+and whether the effect repeats while the situation lasts. Besides pulsing and blinking, an effect can **run**: the
+case takes the background colour you choose ("off" hides your own effect) and a light of the colour you choose runs
+round the fans, with the speed of a lap, the length of its tail and the direction up to you. The order of the
+effects is their priority. Settings are
 saved in `%USERPROFILE%\.argb-status\config.json`, which only holds what differs from the defaults.
 
 ## Footprint

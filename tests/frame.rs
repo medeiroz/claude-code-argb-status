@@ -72,6 +72,80 @@ fn a_second_colour_takes_every_other_turn() {
     assert_eq!([at(0), at(1000), at(2000)], ["00ff00ff", "0000ffff", "00ff00ff"]);
 }
 
+/// A runner light: one lap takes 600 ms, so the head moves a LED every 100 ms on a ring of six.
+fn runner(zone: &str) -> Config {
+    cfg(json!({ "effects": [fx("run", "#00ff00", json!({ "style": "chase", "periodMs": 600, "zone": zone }))] }))
+}
+
+fn lap(config: &Config, now: i64) -> Vec<String> {
+    render(&view(vec![item("run", 0, "s1", 0)]), now, 720, config).unwrap()
+}
+
+#[test]
+fn chase_runs_a_light_around_the_ring_with_a_tail_and_keeps_the_rest_dark() {
+    let config = runner("rings");
+    let leds = lap(&config, 0);
+    // the head, the two LEDs behind it fading, and the others dark (opaque black hides the effect underneath)
+    assert_eq!([&leds[0], &leds[5], &leds[4], &leds[3], &leds[1]], ["00ff00ff", "00aa00ff", "005500ff", "000000ff", "000000ff"]);
+    assert_eq!(leds[6], "00000000", "outside the zone it stays transparent");
+    // half a lap later the head is on the opposite LED
+    let leds = lap(&config, 300);
+    assert_eq!([&leds[3], &leds[2], &leds[4], &leds[0]], ["00ff00ff", "00aa00ff", "000000ff", "000000ff"]);
+}
+
+#[test]
+fn a_chase_comes_back_to_where_it_began_after_a_lap() {
+    let config = runner("rings");
+    assert_eq!(lap(&config, 0), lap(&config, 600));
+    assert_eq!(lap(&config, 0), lap(&config, 1800));
+}
+
+#[test]
+fn a_chase_over_everything_runs_each_group_together_and_darkens_the_rest() {
+    let leds = lap(&runner("all"), 0);
+    // rings, frames and the rear fan each have their runner; the LEDs nothing is wired to are dark
+    assert_eq!([&leds[0], &leds[6], &leds[12]], ["00ff00ff", "00ff00ff", "00ff00ff"]);
+    assert_eq!([&leds[16], &leds[19], &leds[2]], ["000000ff", "000000ff", "000000ff"]);
+}
+
+#[test]
+fn a_chase_is_dimmed_by_the_general_brightness() {
+    let config = cfg(json!({ "brightness": 50, "effects": [fx("run", "#00ff00", json!({ "style": "chase", "periodMs": 600, "zone": "rings" }))] }));
+    assert_eq!(lap(&config, 0)[0], "008000ff");
+}
+
+fn styled(extra: Value) -> Config {
+    let mut base = json!({ "style": "chase", "periodMs": 600, "zone": "rings" });
+    base.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    cfg(json!({ "effects": [fx("run", "#00ff00", base)] }))
+}
+
+#[test]
+fn the_background_is_the_colour_the_dark_leds_take_and_the_tail_blends_into_it() {
+    let leds = lap(&styled(json!({ "background": "#0000ff" })), 0);
+    // dark LEDs show the background; the head the accent; the tail is a mix of the two
+    assert_eq!([&leds[1], &leds[0], &leds[5]], ["0000ffff", "00ff00ff", "00aa55ff"]);
+}
+
+#[test]
+fn the_tail_can_be_shorter_or_longer() {
+    let short = lap(&styled(json!({ "tail": 25 })), 0);
+    assert_eq!([&short[0], &short[5], &short[4]], ["00ff00ff", "005500ff", "000000ff"]);
+    // a tail round the whole ring leaves no LED dark: each one is dimmer the further it is behind the head
+    let long = lap(&styled(json!({ "tail": 100 })), 0);
+    let green = |led: &String| u8::from_str_radix(&led[2..4], 16).unwrap();
+    assert!(green(&long[5]) > green(&long[3]) && green(&long[3]) > green(&long[1]) && green(&long[1]) > 0);
+}
+
+#[test]
+fn the_light_can_run_the_other_way() {
+    let config = styled(json!({ "reverse": true }));
+    let leds = lap(&config, 0);
+    assert_eq!([&leds[5], &leds[0], &leds[4]], ["00ff00ff", "00aa00ff", "000000ff"]);
+    // a LED later it has moved down, not up
+    assert_eq!(lap(&config, 100)[4], "00ff00ff");
+}
+
 #[test]
 fn a_zone_limits_the_leds_and_leaves_the_rest_transparent() {
     let leds = render(&view(vec![item("frames", 0, "s1", 0)]), 0, 720, &cfg(json!({}))).unwrap();

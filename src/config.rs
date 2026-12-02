@@ -7,7 +7,7 @@ use std::path::Path;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-pub const STYLES: [&str; 2] = ["pulse", "blink"];
+pub const STYLES: [&str; 3] = ["pulse", "blink", "chase"];
 pub const SESSION_MODES: [&str; 3] = ["priority", "rotate", "slices"];
 
 /// The hooks registered by the plugin.
@@ -24,6 +24,14 @@ pub const REPEATABLE: &[&str] = &["PreToolUse", "PermissionRequest", "Elicitatio
 
 fn effect(id: &str, name: &str, color: &str, times: u32, period_ms: u32, color2: Option<&str>) -> Value {
     json!({ "id": id, "name": name, "color": color, "color2": color2, "style": "pulse", "times": times, "periodMs": period_ms, "zone": "all" })
+}
+
+/// A light that runs round the case on a background: `lap_ms` is the time of one lap.
+fn chase(id: &str, name: &str, color: &str, background: &str, lap_ms: u32) -> Value {
+    json!({
+        "id": id, "name": name, "color": color, "color2": null, "style": "chase", "times": 1, "periodMs": lap_ms, "zone": "all",
+        "background": background, "tail": 60, "reverse": false,
+    })
 }
 
 fn rule(id: &str, event: &str, effect: &str, tools: &[&str], kinds: &[&str], repeat_sec: u32) -> Value {
@@ -51,6 +59,8 @@ pub fn defaults() -> Value {
             effect("done", "Pronto", "#00ff00", 3, 700, None),
             effect("step", "Etapa", "#0030ff", 3, 700, None),
             effect("compacting", "Resumindo", "#6000a0", 3, 2400, None),
+            // The lowest priority: while Claude works the case goes dark and a cyan light runs round it.
+            chase("working", "Trabalhando", "#00c0c0", "#000000", 1800),
         ],
         "rules": [
             rule("question", "PreToolUse", "attention", &["AskUserQuestion", "ExitPlanMode"], &[], 0),
@@ -67,6 +77,8 @@ pub fn defaults() -> Value {
             rule("error", "StopFailure", "error", &[], &[], 0),
             rule("limit", "StopFailure", "limit", &[], &["rate_limit"], 0),
             rule("compact", "PreCompact", "compacting", &[], &[], 180),
+            // From a message of yours until Claude stops, at most an hour.
+            rule("working", "UserPromptSubmit", "working", &[], &[], 3600),
         ],
         // "C:/path": { "mute": true }
         "projects": {},
@@ -205,6 +217,11 @@ pub fn validate_config(config: &Value) -> Vec<String> {
         need(within(e.get("periodMs"), 100.0, 60000.0), format!("{at}.periodMs deve ficar entre 100 e 60000"));
         let zone = e.get("zone").and_then(Value::as_str);
         need(zone.is_some_and(|z| zones.is_some_and(|zs| zs.contains_key(z))), format!("{at}.zone desconhecida"));
+        // Only the running light uses these three; each may be left out or null.
+        let unset = |key: &str| matches!(e.get(key), None | Some(Value::Null));
+        need(unset("background") || is_color(e.get("background")), format!("{at}.background deve ser #rrggbb ou null"));
+        need(unset("tail") || within(e.get("tail"), 10.0, 100.0), format!("{at}.tail deve ficar entre 10 e 100"));
+        need(unset("reverse") || e.get("reverse").is_some_and(Value::is_boolean), format!("{at}.reverse deve ser true ou false"));
     });
     errors.extend(problems);
 
@@ -279,6 +296,15 @@ pub struct Effect {
     pub times: f64,
     pub period_ms: f64,
     pub zone: String,
+    /// The running light's background; black (everything off) when left out.
+    #[serde(default)]
+    pub background: Option<String>,
+    /// How much of the ring the running light's tail covers, in percent; 50 when left out.
+    #[serde(default)]
+    pub tail: Option<f64>,
+    /// The running light goes the other way round.
+    #[serde(default)]
+    pub reverse: Option<bool>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

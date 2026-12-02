@@ -47,15 +47,19 @@ fn the_defaults_are_valid() {
 }
 
 #[test]
-fn every_default_effect_pulses_a_limited_number_of_times() {
+fn every_default_effect_pulses_a_limited_number_of_times_except_the_running_light() {
     for e in defaults()["effects"].as_array().unwrap() {
+        if e["id"] == "working" {
+            assert_eq!(e["style"], "chase");
+            continue;
+        }
         assert_eq!(e["style"], "pulse", "{}", e["id"]);
         assert!(e["times"].as_f64().unwrap() * e["periodMs"].as_f64().unwrap() <= 15_000.0, "{}", e["id"]);
     }
 }
 
 #[test]
-fn only_the_compaction_repeats_by_default_and_for_at_most_three_minutes() {
+fn only_the_compaction_and_the_working_light_repeat_by_default_with_a_limit() {
     let repeating: Vec<(String, f64)> = defaults()["rules"]
         .as_array()
         .unwrap()
@@ -63,7 +67,14 @@ fn only_the_compaction_repeats_by_default_and_for_at_most_three_minutes() {
         .filter(|r| r["repeatSec"].as_f64().unwrap() > 0.0)
         .map(|r| (r["event"].as_str().unwrap().to_string(), r["repeatSec"].as_f64().unwrap()))
         .collect();
-    assert_eq!(repeating, vec![("PreCompact".to_string(), 180.0)]);
+    // the compaction for at most three minutes, the running light for at most an hour
+    assert_eq!(repeating, vec![("PreCompact".to_string(), 180.0), ("UserPromptSubmit".to_string(), 3600.0)]);
+}
+
+#[test]
+fn the_working_light_is_the_lowest_priority_so_everything_else_shows_over_it() {
+    let effects = defaults()["effects"].clone();
+    assert_eq!(effects.as_array().unwrap().last().unwrap()["id"], "working");
 }
 
 #[test]
@@ -77,7 +88,8 @@ fn explains_each_invalid_general_setting() {
 #[test]
 fn explains_each_invalid_effect_field() {
     let bad = [("name", json!("")), ("color", json!("verde")), ("color2", json!("azul")), ("style", json!("gira")),
-        ("times", json!(0)), ("periodMs", json!(5)), ("zone", json!("teto"))];
+        ("times", json!(0)), ("periodMs", json!(5)), ("zone", json!("teto")),
+        ("background", json!("preto")), ("tail", json!(5)), ("reverse", json!("sim"))];
     for (field, value) in bad {
         let errors = errors_of(json!({ "effects": [effect(json!({ field: value }))], "rules": [] }));
         assert_eq!(errors.len(), 1, "{field}: {errors:?}");

@@ -130,7 +130,29 @@ fn a_new_message_clears_the_outcome() {
     let mut t = Setup::new();
     t.send("StopFailure", json!({}));
     t.send("UserPromptSubmit", json!({}));
-    assert!(t.shown().is_empty());
+    // the failure is gone; what shows is the light that runs while Claude works
+    assert_eq!(t.shown(), strs(&["s1:working"]));
+}
+
+#[test]
+fn the_working_light_runs_from_a_message_to_the_end_of_the_turn() {
+    let mut t = Setup::new();
+    let at = t.send("UserPromptSubmit", json!({}));
+    assert_eq!(t.shown_at(at + 30 * 60_000), strs(&["s1:working"]));
+    assert!(t.shown_at(at + 61 * 60_000).is_empty(), "at most an hour");
+    let mut t = Setup::new();
+    t.send("UserPromptSubmit", json!({}));
+    t.send("Stop", json!({}));
+    assert_eq!(t.shown(), strs(&["s1:done"]), "the turn ended: the green pulses replace the running light");
+}
+
+#[test]
+fn everything_else_shows_over_the_working_light() {
+    let mut t = Setup::new();
+    t.send("UserPromptSubmit", json!({}));
+    t.send("PermissionRequest", json!({ "tool": "Bash" }));
+    t.send("TaskCompleted", json!({}));
+    assert_eq!(t.shown(), strs(&["s1:attention", "s1:step", "s1:working"]));
 }
 
 #[test]
@@ -263,7 +285,8 @@ fn answering_one_session_leaves_the_others_asking() {
     t.send("PermissionRequest", json!({ "session": "a", "tool": "Bash" }));
     t.send("PermissionRequest", json!({ "session": "b", "tool": "Bash" }));
     t.send("UserPromptSubmit", json!({ "session": "a" }));
-    assert_eq!(t.shown(), strs(&["b:attention"]));
+    // a's wait is over and it is working now; b still asks
+    assert_eq!(t.shown(), strs(&["b:attention", "a:working"]));
 }
 
 #[test]

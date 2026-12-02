@@ -151,7 +151,16 @@ const PALETTE = [
 	{ name: "Roxo escuro", led: "#6000a0", tela: "#7b34c9" }, { name: "Branco", led: "#ffffff", tela: "#f2f4f8" },
 ];
 const SPEEDS = [["Lento", 2400], ["Médio", 1500], ["Rápido", 700]];
-const STYLES = [["pulse", "Pulsar"], ["blink", "Piscar"]];
+// Para a luz que corre, a velocidade é o tempo de uma volta.
+const LAPS = [["Lenta", 2800], ["Média", 1800], ["Rápida", 1000]];
+const TAILS = [["Curto", 30], ["Médio", 60], ["Longo", 100]];
+// Fundos para a luz que corre: o primeiro apaga tudo; os outros deixam um brilho fraco de uma cor só.
+const BACKGROUNDS = [
+	{ name: "Apagado", led: "#000000", tela: "#1a1e27" }, { name: "Azul noite", led: "#00061a", tela: "#0a1a45" },
+	{ name: "Roxo noite", led: "#0c0020", tela: "#2a1257" }, { name: "Verde noite", led: "#001a0a", tela: "#0d3b22" },
+	{ name: "Cinza fraco", led: "#202020", tela: "#54595f" },
+];
+const STYLES = [["pulse", "Pulsar"], ["blink", "Piscar"], ["chase", "Correr"]];
 const ZONES = { all: "Tudo", rings: "Anéis", frames: "Molduras", rear: "Traseira" };
 const REPEATS = [30, 60, 180, 600, 1800, 3600];
 const QUESTION_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
@@ -238,9 +247,10 @@ let editing = null;     // regra aberta na gaveta
 
 const dirty = () => JSON.stringify(draft) !== saved;
 const effectById = (id) => draft.effects.find((e) => e.id === id);
-const screen = (led) => PALETTE.find((c) => c.led === led.toLowerCase())?.tela ?? led;
+const screen = (led) => [...PALETTE, ...BACKGROUNDS].find((c) => c.led === led.toLowerCase())?.tela ?? led;
 const seconds = (e) => `${(e.times * e.periodMs / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
-const summary = (e) => `${STYLES.find(([v]) => v === e.style)[1]} ${e.times}× · ${seconds(e)}`;
+const lapSeconds = (e) => `${(e.periodMs / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
+const summary = (e) => e.style === "chase" ? `Correr · volta de ${lapSeconds(e)}` : `${STYLES.find(([v]) => v === e.style)[1]} ${e.times}× · ${seconds(e)}`;
 const duration = (s) => s >= 60 ? `${(s / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} min` : `${s} s`;
 const newId = (prefix) => `${prefix}-${Date.now().toString(36)}`;
 
@@ -451,10 +461,21 @@ function change(e, key, value) {
 	test(e.id);
 }
 
-function colorField(e, key) {
-	const known = PALETTE.some((c) => c.led === e[key].toLowerCase());
+// Trocar o movimento para "correr" já traz os ajustes dessa luz, se ainda não existirem.
+function setStyle(e, style) {
+	if (style === "chase") {
+		e.background ??= "#000000";
+		e.tail ??= 60;
+		e.reverse ??= false;
+		e.color2 = null;
+	}
+	change(e, "style", style);
+}
+
+function colorField(e, key, palette = PALETTE) {
+	const known = palette.some((c) => c.led === e[key].toLowerCase());
 	return h("div", { className: "swatches" },
-		PALETTE.map((c) => button("", () => change(e, key, c.led), {
+		palette.map((c) => button("", () => change(e, key, c.led), {
 			className: e[key].toLowerCase() === c.led ? "swatch on" : "swatch", title: c.name, ariaLabel: c.name, style: `background:${c.tela};color:${c.tela}`,
 		})),
 		h("input", { type: "color", value: e[key], title: "Outra cor", className: known ? "" : "on", onchange: (event) => change(e, key, event.target.value) }));
@@ -462,25 +483,54 @@ function colorField(e, key) {
 
 function effectEditor(e) {
 	const field = (label, ...content) => h("div", { className: "field" }, h("span", { className: "label" }, label), ...content);
-	const speeds = SPEEDS.map(([label, ms]) => [ms, label]);
-	if (!speeds.some(([ms]) => ms === e.periodMs)) { speeds.push([e.periodMs, `${e.periodMs} ms`]); }
+	const chase = e.style === "chase";
+	const presets = (list) => {
+		const options = list.map(([label, ms]) => [ms, label]);
+		if (!options.some(([ms]) => ms === e.periodMs)) { options.push([e.periodMs, `${e.periodMs} ms`]); }
+		return options;
+	};
 	const uses = draft.rules.filter((r) => r.effect === e.id).length;
-	return h("div", { className: "editor" },
-		field("Nome", h("input", {
-			type: "text", className: "wide", value: e.name, ariaLabel: "Nome", maxLength: 40,
-			onchange: (event) => { e.name = event.target.value.trim() || e.name; draw(); },
-		})),
+	const name = field("Nome", h("input", {
+		type: "text", className: "wide", value: e.name, ariaLabel: "Nome", maxLength: 40,
+		onchange: (event) => { e.name = event.target.value.trim() || e.name; draw(); },
+	}));
+	const movement = field("Movimento", segmented(STYLES, e.style, (v) => setStyle(e, v)));
+	const where = field("Onde acende", segmented(Object.keys(draft.zones).map((z) => [z, ZONES[z] ?? z]), e.zone, (v) => change(e, "zone", v)));
+	// A luz que corre: o gabinete fica no fundo escolhido e uma luz gira por ele, com rastro.
+	const running = [
+		name, movement,
+		field("Cor de fundo", colorField(e, "background", BACKGROUNDS), h("small", {}, "O que fica aceso onde a luz não está. \"Apagado\" esconde o seu efeito.")),
+		field("Cor da luz", colorField(e, "color")),
+		field("Velocidade (uma volta)", segmented(presets(LAPS), e.periodMs, (v) => change(e, "periodMs", v)),
+			h("div", { className: "row start", style: "margin-top:8px" }, h("input", {
+				type: "number", min: 100, max: 60000, step: 100, value: e.periodMs, ariaLabel: "Milissegundos por volta",
+				onchange: (event) => change(e, "periodMs", Math.min(60000, Math.max(100, Number(event.target.value) || e.periodMs))),
+			}), h("small", {}, "ms por volta"))),
+		field("Rastro", segmented(TAILS.map(([label, percent]) => [percent, label]), e.tail, (v) => change(e, "tail", v))),
+		field("Sentido", segmented([[false, "Horário"], [true, "Anti-horário"]], Boolean(e.reverse), (v) => change(e, "reverse", v))),
+		field("Quantas voltas", h("div", { className: "seg" },
+			button("−", () => change(e, "times", e.times - 1), { disabled: e.times <= 1, ariaLabel: "Menos voltas" }),
+			button(String(e.times), () => test(e.id), { className: "on" }),
+			button("+", () => change(e, "times", e.times + 1), { disabled: e.times >= 100, ariaLabel: "Mais voltas" })),
+			h("br"), h("small", {}, "Numa regra que repete enquanto durar, ela corre até o Claude parar.")),
+		where,
+	];
+	const pulsing = [
+		name,
 		field("Cor", colorField(e, "color"),
 			h("label", { className: "muted" }, h("input", { type: "checkbox", checked: Boolean(e.color2), onchange: (event) => change(e, "color2", event.target.checked ? "#0030ff" : null) }), " alternar com uma segunda cor"),
 			e.color2 && h("div", { style: "margin-top:8px" }, colorField(e, "color2"))),
-		field("Movimento", segmented(STYLES, e.style, (v) => change(e, "style", v))),
-		field("Velocidade", segmented(speeds, e.periodMs, (v) => change(e, "periodMs", v))),
+		movement,
+		field("Velocidade", segmented(presets(SPEEDS), e.periodMs, (v) => change(e, "periodMs", v))),
 		field("Quantas vezes", h("div", { className: "seg" },
 			button("−", () => change(e, "times", e.times - 1), { disabled: e.times <= 1, ariaLabel: "Menos vezes" }),
 			button(String(e.times), () => test(e.id), { className: "on" }),
 			button("+", () => change(e, "times", e.times + 1), { disabled: e.times >= 100, ariaLabel: "Mais vezes" })),
 			" ", h("small", {}, `dura ${seconds(e)}`)),
-		field("Onde acende", segmented(Object.keys(draft.zones).map((z) => [z, ZONES[z] ?? z]), e.zone, (v) => change(e, "zone", v))),
+		where,
+	];
+	return h("div", { className: "editor" },
+		...(chase ? running : pulsing),
 		h("div", { className: "field row start" },
 			button("Excluir efeito", () => { draft.effects = draft.effects.filter((x) => x !== e); expanded = null; draw(); }, { disabled: uses > 0 }),
 			h("small", {}, uses > 0 ? `Usado em ${plural(uses, "regra", "regras")}; troque o efeito delas para poder excluir.` : "Nenhuma regra usa este efeito.")));
@@ -695,11 +745,29 @@ function frame(now) {
 	const age = e ? Math.max(0, now - playing.start) : 0;
 	if (e && age > e.times * e.periodMs) { playing = e = null; }
 	const lit = e ? draft.zones[e.zone] ?? draft.zones.all : [];
+	// A luz que corre gira por cada grupo (anéis, molduras, traseira) ao mesmo tempo; o resto do que está aceso fica no fundo.
+	const groups = e?.style === "chase" ? (e.zone === "all" ? ["rings", "frames", "rear"].map((z) => draft.zones[z]).filter(Boolean) : [lit]) : [];
 	for (const { node, led, paint } of parts) {
 		let color = "#cfd6e4";
 		let level = 0.28;
 		const on = lit.includes(led);
-		if (on) {
+		let glow = on;
+		if (on && e.style === "chase") {
+			const mix = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) + (parseInt(b.slice(i, i + 2), 16) - parseInt(a.slice(i, i + 2), 16)) * t).toString(16).padStart(2, "0")).join("");
+			const group = groups.find((g) => g.includes(led));
+			let lightness = 0;
+			if (group) {
+				const n = group.length;
+				const position = e.reverse ? n - 1 - group.indexOf(led) : group.indexOf(led);
+				const head = ((age % e.periodMs) * n) / e.periodMs;
+				const behind = (((head - position) % n) + n) % n;
+				const length = Math.max(1, (n * (e.tail ?? 50)) / 100);
+				lightness = behind < length ? 1 - behind / length : 0;
+			}
+			color = mix(screen(e.background ?? "#000000"), screen(e.color), lightness);
+			level = 1;
+			glow = lightness > 0.4;
+		} else if (on) {
 			const phase = (age % e.periodMs) / e.periodMs;
 			color = screen(e.color2 && Math.floor(age / e.periodMs) % 2 === 1 ? e.color2 : e.color);
 			// A mesma curva do gabinete.
@@ -707,7 +775,7 @@ function frame(now) {
 		}
 		node.setAttribute(paint, color);
 		node.style.opacity = level;
-		node.style.filter = on ? `drop-shadow(0 0 5px ${color})` : "none";
+		node.style.filter = glow ? `drop-shadow(0 0 5px ${color})` : "none";
 	}
 	const title = e ? e.name : "Seu efeito original";
 	if ($("now").textContent !== title) { $("now").textContent = title; }

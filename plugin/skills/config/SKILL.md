@@ -42,7 +42,10 @@ Se o serviço não responder, ele volta sozinho na próxima sessão ou mensagem 
 }
 ```
 
-- `effects`: a ordem é a prioridade. `style`: `pulse` ou `blink`. `zone`: `all`, `rings`, `frames`, `rear`.
+- `effects`: a ordem é a prioridade. `style`: `pulse`, `blink` ou `chase`. Em `chase` o gabinete assume a cor
+  `background` (padrão `#000000`, tudo apagado) e uma luz de cor `color` corre pelas fans: `periodMs` é o tempo de
+  uma volta, `times` o número de voltas, `tail` o rastro em % do anel (10 a 100) e `reverse: true` inverte o sentido.
+  O efeito `working` (regra `UserPromptSubmit` com `repeatSec`) é o padrão enquanto o Claude trabalha. `zone`: `all`, `rings`, `frames`, `rear`.
   `color2` alterna com `color` a cada pulso. As cores são os valores enviados aos LEDs (laranja é `#ff1c00`).
 - `rules`: `event` é o nome do hook. `tools` filtra pelo nome da ferramenta (`*` no fim vale como prefixo) e só
   existe em `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionRequest` e `PermissionDenied`.

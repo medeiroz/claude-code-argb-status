@@ -31,6 +31,12 @@ fn quiet(config: &Config, minutes: u32) -> bool {
     if from <= to { minutes >= from && minutes < to } else { minutes >= from || minutes < to }
 }
 
+/// `#rrggbb` scaled by `scale`, as opaque `rrggbbaa`.
+fn shade(color: &str, scale: f64) -> String {
+    let channel = |at: usize| (f64::from(u8::from_str_radix(&color[at..at + 2], 16).unwrap_or(0)) * scale).round() as u8;
+    format!("{:02x}{:02x}{:02x}ff", channel(1), channel(3), channel(5))
+}
+
 /// The colour of an effect at this instant, as opaque `rrggbbaa` (black in the dark phase of a blink).
 fn color_at(config: &Config, effect: &Effect, since: i64, now: i64) -> String {
     let elapsed = (now - since).max(0) as f64;
@@ -46,9 +52,24 @@ fn color_at(config: &Config, effect: &Effect, since: i64, now: i64) -> String {
     } else {
         PULSE_FLOOR + (1.0 - PULSE_FLOOR) * (1.0 - (2.0 * std::f64::consts::PI * phase).cos()) / 2.0
     };
-    let scale = level * (config.brightness / 100.0);
-    let channel = |at: usize| (f64::from(u8::from_str_radix(&color[at..at + 2], 16).unwrap_or(0)) * scale).round() as u8;
-    format!("{:02x}{:02x}{:02x}ff", channel(1), channel(3), channel(5))
+    shade(color, level * (config.brightness / 100.0))
+}
+
+/// A colour `amount` of the way from `from` to `to` (both `#rrggbb`), scaled by `scale`, as opaque `rrggbbaa`.
+fn blend(from: &str, to: &str, amount: f64, scale: f64) -> String {
+    let channel = |text: &str, at: usize| f64::from(u8::from_str_radix(&text[at..at + 2], 16).unwrap_or(0));
+    let mixed = |at: usize| ((channel(from, at) + (channel(to, at) - channel(from, at)) * amount) * scale).round() as u8;
+    format!("{:02x}{:02x}{:02x}ff", mixed(1), mixed(3), mixed(5))
+}
+
+/// How lit the LED at `position` of a ring of `count` is while a light runs round it: full at the head,
+/// fading over `tail` percent of the ring behind it, dark ahead of it. One lap takes `period` milliseconds.
+fn chase_level(position: usize, count: usize, tail: f64, elapsed: f64, period: f64) -> f64 {
+    // Multiplied before dividing, so the head sits exactly on a LED at whole fractions of a lap.
+    let head = (elapsed % period) * count as f64 / period;
+    let behind = (head - position as f64).rem_euclid(count as f64);
+    let length = (count as f64 * tail / 100.0).max(1.0);
+    if behind < length { 1.0 - behind / length } else { 0.0 }
 }
 
 /// The most important item of each session (items arrive most important first).
@@ -69,8 +90,30 @@ pub fn render(view: &View, now: i64, local_minutes: u32, config: &Config) -> Opt
     let mut leds = vec![CLEAR.to_string(); LEDS];
     let mut paint = |item: &ViewItem, indexes: Option<Vec<usize>>| {
         let Some(effect) = config.effects.iter().find(|e| e.id == item.effect) else { return };
-        let color = color_at(config, effect, item.since, now);
+        let given = indexes.is_some();
         let zone = indexes.unwrap_or_else(|| config.zones.get(&effect.zone).or_else(|| config.zones.get("all")).cloned().unwrap_or_default());
+        if effect.style == "chase" {
+            // Everything in the zone goes dark, and a light runs round each group of it: the rings, the frames
+            // and the rear fan each have their own, in step. (A zone that is not "all" is one group.)
+            let background = effect.background.as_deref().unwrap_or("#000000");
+            let scale = config.brightness / 100.0;
+            for &i in zone.iter().filter(|i| **i < LEDS) {
+                leds[i] = blend(background, background, 0.0, scale);
+            }
+            let named: Vec<Vec<usize>> = config.zones.iter().filter(|(name, _)| name.as_str() != "all").map(|(_, z)| z.clone()).collect();
+            let groups = if effect.zone == "all" && !given { named } else { vec![zone] };
+            let elapsed = (now - item.since).max(0) as f64;
+            for group in groups {
+                for (position, &i) in group.iter().enumerate().filter(|(_, i)| **i < LEDS) {
+                    // Going the other way round is the same ring read from the other end.
+                    let place = if effect.reverse == Some(true) { group.len() - 1 - position } else { position };
+                    let level = chase_level(place, group.len(), effect.tail.unwrap_or(50.0), elapsed, effect.period_ms);
+                    leds[i] = blend(background, &effect.color, level, scale);
+                }
+            }
+            return;
+        }
+        let color = color_at(config, effect, item.since, now);
         for i in zone.into_iter().filter(|i| *i < LEDS) {
             leds[i] = color.clone();
         }

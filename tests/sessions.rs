@@ -32,7 +32,7 @@ fn a_new_message_keeps_a_subagents_wait() {
     let mut t = Setup::new();
     t.send("PermissionRequest", json!({ "tool": "Bash", "agent": "bg1" }));
     t.send("UserPromptSubmit", json!({}));
-    assert_eq!(t.shown(), strs(&["s1:attention"]));
+    assert_eq!(t.shown(), strs(&["s1:attention", "s1:working"]));
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn a_compaction_that_never_finished_ends_with_the_next_message_or_session_start(
         let mut t = Setup::new();
         t.send("PreCompact", json!({}));
         t.send(next, json!({}));
-        assert!(t.shown().is_empty(), "{next}");
+        assert!(!t.shown().contains(&"s1:compacting".to_string()), "{next}");
     }
 }
 
@@ -112,7 +112,8 @@ fn a_late_stop_from_the_previous_turn_does_not_light_up() {
     let mut engine = Engine::new();
     feed(&mut engine, "UserPromptSubmit", 2000, 2000, json!({}));
     feed(&mut engine, "Stop", 1900, 2010, json!({}));
-    assert!(ids(&mut engine, 2010).is_empty());
+    // the old turn's end did not light the green; the new message's running light is all there is
+    assert_eq!(ids(&mut engine, 2010), strs(&["working"]));
 }
 
 #[test]

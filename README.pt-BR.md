@@ -39,8 +39,10 @@ configurações ficam em `%USERPROFILE%\.argb-status`.
 | Erro da API | vermelho pulsando | 5 pulsos (3,5 s) |
 | Limite de uso | roxo pulsando | 5 pulsos (7,5 s) |
 | Resumindo a conversa (`/compact`) | roxo escuro pulsando | enquanto durar, no máximo 3 min |
+| O Claude está trabalhando (da sua mensagem até ele parar) | o gabinete apaga e uma luz ciano corre pelas fans | enquanto trabalha, no máximo 1 h |
 
-Todo efeito pulsa e devolve as luzes; nada fica aceso.
+Os avisos pulsam e devolvem as luzes. A luz que corre é a que fica: só enquanto o Claude trabalha, e todos os
+outros efeitos aparecem por cima dela. Para ficar sem ela, apague a regra na página de configuração.
 
 O ícone da bandeja: clique nele para abrir a página de configuração (`http://127.0.0.1:17918/`); com o botão
 direito há **Abrir configuração**, **Iniciar com o Windows**, a versão em uso e **Sair**. A versão também aparece na
@@ -53,7 +55,10 @@ No Claude Code, `/argb-status:config` ajuda a mudar as configurações por conve
 
 Você cria **efeitos** (uma ou duas cores; pulsar ou piscar; velocidade; quantas vezes; onde) e **regras** que dizem
 qual efeito cada momento acende: escolha o hook, as ferramentas (`mcp__servidor__*` vale para um conector inteiro)
-ou o tipo, e se o efeito repete enquanto a situação durar. A ordem dos efeitos é a prioridade. As configurações
+ou o tipo, e se o efeito repete enquanto a situação durar. Além de pulsar e piscar, um efeito pode **correr**: o
+gabinete assume a cor de fundo que você escolher ("apagado" esconde o seu efeito) e uma luz da cor escolhida corre
+pelas fans, com a velocidade da volta, o tamanho do rastro e o sentido a seu critério. A ordem dos efeitos é a
+prioridade. As configurações
 ficam em `%USERPROFILE%\.argb-status\config.json`, que só guarda o que difere do padrão.
 
 ## Consumo
