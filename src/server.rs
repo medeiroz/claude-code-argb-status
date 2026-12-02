@@ -329,7 +329,7 @@ fn handle(shared: &Arc<Shared>, mut request: Request) {
                 .with_header(header("Cache-Control", "no-store"));
             let _ = request.respond(response);
         }
-        "GET /health" => reply(request, 200, &json!({ "ok": true, "app": "argb-status", "runtime": "rust" })),
+        "GET /health" => reply(request, 200, &json!({ "ok": true, "app": "argb-status", "runtime": "rust", "version": crate::version() })),
         "GET /state" => {
             let now = now_ms();
             let mut state = lock(&shared.state);
@@ -354,7 +354,7 @@ fn handle(shared: &Arc<Shared>, mut request: Request) {
             let mut state = lock(&shared.state);
             shared.refresh(&mut state, true);
             let body = json!({
-                "config": state.loaded.value, "defaults": defaults(), "errors": state.loaded.errors, "file": shared.file,
+                "version": crate::version(), "config": state.loaded.value, "defaults": defaults(), "errors": state.loaded.errors, "file": shared.file,
                 "revision": revision(&shared.file), "seen": state.seen.lists(),
                 "meta": { "events": EVENTS, "toolEvents": TOOL_EVENTS, "repeatable": REPEATABLE },
             });

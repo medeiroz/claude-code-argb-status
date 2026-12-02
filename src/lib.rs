@@ -1,6 +1,12 @@
 //! Lights for Claude Code sessions: rules turn hook events into effects, effects become a layer of 20 LED
 //! colours sent to the SignalRGB plugin. The logic is plain; the platform parts live in `win`.
 
+/// The version of this build: the release number when the release workflow gave one, otherwise the one in
+/// `Cargo.toml`.
+pub fn version() -> &'static str {
+    option_env!("APP_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+}
+
 pub mod app;
 pub mod client;
 pub mod clock;

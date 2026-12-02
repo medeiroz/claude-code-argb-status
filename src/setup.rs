@@ -24,11 +24,6 @@ const SIGNALRGB_FILE: &str = "ARGB_Status_Colorful.js";
 /// The community plugin for the same controller: two plugins for one device fight over it.
 const COMMUNITY_FILE: &str = "Colorful_Motherboard_Controller.js";
 
-/// The version of this build: the release number when the release workflow gave one.
-pub fn version() -> &'static str {
-    option_env!("APP_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
-}
-
 fn json_string(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_default().trim_matches('"').to_string()
 }
@@ -46,7 +41,7 @@ pub fn render_plugin_json(template: &str, version: &str) -> String {
 pub fn write_claude_plugin(dir: &Path, exe: &Path) -> io::Result<()> {
     let files = [
         (".claude-plugin/marketplace.json", MARKETPLACE.to_string()),
-        ("plugin/.claude-plugin/plugin.json", render_plugin_json(PLUGIN, version())),
+        ("plugin/.claude-plugin/plugin.json", render_plugin_json(PLUGIN, crate::version())),
         ("plugin/hooks/hooks.json", render_hooks(HOOKS, exe)),
         ("plugin/skills/config/SKILL.md", SKILL.to_string()),
         ("plugin/README.md", PLUGIN_README.to_string()),

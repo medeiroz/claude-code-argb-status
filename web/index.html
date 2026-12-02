@@ -20,6 +20,8 @@
 	.brand { display: flex; gap: 14px; align-items: center; }
 	.logo { width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(#ff7a1a, #2ee66b, #2f7bff, #a855f7, #ff7a1a); -webkit-mask: radial-gradient(circle, transparent 9px, #000 10px); mask: radial-gradient(circle, transparent 9px, #000 10px); }
 	h1 { font-size: 18px; font-weight: 650; }
+	.version { font-size: 12px; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+	.version:empty { display: none; }
 	h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; margin: 22px 0 8px; }
 	small, .muted { color: var(--muted); font-size: 12.5px; }
 	.pill { display: inline-flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; font-size: 13px; }
@@ -103,7 +105,7 @@
 </head>
 <body>
 <header>
-	<div class="brand"><span class="logo"></span><div><h1>Luzes do Claude Code</h1><small>O que cada momento acende no seu gabinete</small></div></div>
+	<div class="brand"><span class="logo"></span><div><h1>Luzes do Claude Code <span id="version" class="version" title="Versão do programa"></span></h1><small>O que cada momento acende no seu gabinete</small></div></div>
 	<div class="chips"><span class="pill" id="sessions"><i></i><span>conectando…</span></span><button class="pill" id="enabled"><i></i><span></span></button></div>
 </header>
 <div id="banner" role="alert"></div>
@@ -618,6 +620,7 @@ async function test(id) {
 async function load() {
 	const data = await api("GET", "/config");
 	({ defaults, revision, meta, seen } = data);
+	$("version").textContent = data.version ? `v${data.version}` : "";
 	draft = data.config;
 	saved = JSON.stringify(draft);
 	$("banner").textContent = data.errors.length ? `O arquivo ${data.file} tem erro e não está sendo usado: ${data.errors.join("; ")}` : "";

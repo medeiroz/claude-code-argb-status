@@ -43,7 +43,8 @@ configurações ficam em `%USERPROFILE%\.argb-status`.
 Todo efeito pulsa e devolve as luzes; nada fica aceso.
 
 O ícone da bandeja: clique nele para abrir a página de configuração (`http://127.0.0.1:17918/`); com o botão
-direito há **Abrir configuração**, **Iniciar com o Windows** e **Sair**. Sair encerra o app; ele volta na próxima
+direito há **Abrir configuração**, **Iniciar com o Windows**, a versão em uso e **Sair**. A versão também aparece na
+dica do ícone e ao lado do título da página de configuração. Sair encerra o app; ele volta na próxima
 sessão ou mensagem do Claude Code. Para silenciar as luzes de vez, desligue "Avisos ligados" na página.
 
 No Claude Code, `/argb-status:config` ajuda a mudar as configurações por conversa.

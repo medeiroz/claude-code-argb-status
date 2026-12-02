@@ -58,7 +58,18 @@ fn reports_the_sessions_it_is_following() {
 #[test]
 fn says_which_program_is_answering() {
     let s = start();
-    assert_eq!(get(s.port, "/health").json(), json!({ "ok": true, "app": "argb-status", "runtime": "rust" }));
+    assert_eq!(get(s.port, "/health").json(), json!({ "ok": true, "app": "argb-status", "runtime": "rust", "version": argb_status::version() }));
+}
+
+#[test]
+fn tells_the_page_which_version_is_running() {
+    let s = start();
+    let version = get(s.port, "/config").json()["version"].clone();
+    assert_eq!(version, argb_status::version());
+    assert!(version.as_str().is_some_and(|v| v.split('.').count() == 3), "{version}");
+    // The page has a place to show it, and fills it from the answer.
+    let page = get(s.port, "/").text;
+    assert!(page.contains(r#"id="version""#) && page.contains("data.version"));
 }
 
 #[test]

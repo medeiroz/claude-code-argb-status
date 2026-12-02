@@ -2,7 +2,7 @@
 //! or a click, and does nothing else. Nothing here ever loads a window library.
 
 use anyhow::{Context, Result};
-use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use windows::Win32::Foundation::WAIT_OBJECT_0;
 use windows::Win32::System::Threading::INFINITE;
@@ -37,16 +37,21 @@ pub fn run(quit: &Event, settings_url: &str) -> Result<()> {
     let open = MenuItem::new(texts.open_settings, true, None);
     let start = CheckMenuItem::new(texts.autostart, true, autostart::is_enabled(), None);
     let leave = MenuItem::new(texts.quit, true, None);
+    // Only tells the version: it cannot be chosen.
+    let version = i18n::version_line(texts, crate::version());
+    let about = MenuItem::new(&version, false, None);
     let menu = Menu::new();
     menu.append(&open)?;
     menu.append(&start)?;
+    menu.append(&PredefinedMenuItem::separator())?;
+    menu.append(&about)?;
     menu.append(&leave)?;
     let size = icon::TRAY_SIZE;
     let _icon = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
         .with_icon(Icon::from_rgba(icon::rgba(size), size, size)?)
-        .with_tooltip(texts.tooltip)
+        .with_tooltip(format!("{} · {version}", texts.tooltip))
         .build()
         .context(texts.creating_tray_icon)?;
 

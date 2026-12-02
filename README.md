@@ -42,7 +42,8 @@ stay in `%USERPROFILE%\.argb-status`.
 Every effect pulses and gives the lights back; nothing stays on.
 
 The tray icon: click it to open the settings page (`http://127.0.0.1:17918/`); right-click for **Open settings**,
-**Start with Windows** and **Quit**. Quit stops the app; it comes back with the next Claude Code session or
+**Start with Windows**, the version in use and **Quit**. The version also shows in the icon's tooltip and next to
+the title of the settings page. Quit stops the app; it comes back with the next Claude Code session or
 message. To silence the lights for good, switch "Alerts on" off on the page.
 
 In Claude Code, `/argb-status:config` helps you change the settings by asking.
