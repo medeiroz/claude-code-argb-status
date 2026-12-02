@@ -43,8 +43,8 @@ function Assert-That($condition, $what) {
     if (-not $condition) { throw "FAILED: $what" }
     Write-Host "ok: $what"
 }
-function Install-App {
-    $p = Start-Process $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+function Install-App([string[]]$Extra = @()) {
+    $p = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') + $Extra) -PassThru
     if (-not $p.WaitForExit(120000)) { throw 'the installer did not finish' }
     Assert-That ($p.ExitCode -eq 0) "installer exit code $($p.ExitCode)"
 }
@@ -96,10 +96,32 @@ try {
     Assert-That ((Get-Autostart) -eq $command) 'it now points to the installed program'
 
     Write-Host '--- upgrade while the app runs'
-    [void](Start-App)
+    $canRun = Start-App
     Install-App
     Assert-That (-not (Get-Installed)) 'the running app was closed'
     Assert-That (Test-Path $exe) 'the program is in place'
+
+    Write-Host '--- silent upgrade with /RELAUNCH=1'
+    if ($canRun) {
+        # Running first, so the install has to close it before opening it again.
+        [void](Start-App)
+        $old = @(Get-Installed | ForEach-Object Id)
+        Install-App -Extra '/RELAUNCH=1'
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $new = @(Get-Installed | Where-Object { $_.Id -notin $old })
+            if ($new) { break }
+            Start-Sleep -Milliseconds 500
+        } while ($clock.Elapsed.TotalSeconds -lt 15)
+        Assert-That (-not (Get-Installed | Where-Object { $_.Id -in $old })) 'the running app was closed'
+        Assert-That ($new.Count -gt 0) 'the app was opened again'
+    } else {
+        Install-App -Extra '/RELAUNCH=1'
+        Write-Warning 'the app does not stay running here; the reopen check is skipped'
+    }
+    # The later scenarios start from a closed app.
+    Get-Installed | Stop-Process -Force -Confirm:$false
+    Start-Sleep -Milliseconds 500
 
     Write-Host '--- uninstall while the app runs'
     Set-Content $marker 'user data'

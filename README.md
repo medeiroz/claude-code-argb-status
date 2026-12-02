@@ -24,8 +24,9 @@ It copies the program, starts it with Windows, installs the SignalRGB plugin (re
 changed) and registers the Claude Code plugin with the `claude` command. If `claude` is not found, the plugin
 files are still written and the command to run by hand is in `%USERPROFILE%\.argb-status\app.log`.
 
-To update, install the new version over the old one. To remove it, use "Installed apps" in Windows; your settings
-stay in `%USERPROFILE%\.argb-status`.
+To update by hand, install the new version over the old one (the app can also do it, see
+[Updates](#updates)). To remove it, use "Installed apps" in Windows; your settings stay in
+`%USERPROFILE%\.argb-status`.
 
 ## Use
 
@@ -59,6 +60,30 @@ case takes the background colour you choose ("off" hides your own effect) and a 
 round the fans, with the speed of a lap, the length of its tail and the direction up to you. The order of the
 effects is their priority. Settings are
 saved in `%USERPROFILE%\.argb-status\config.json`, which only holds what differs from the defaults.
+
+## Updates
+
+Two boxes in the **Ajustes** tab of the settings page:
+
+- **Check for updates** (on by default): about 5 minutes after the app opens, and then once a day, it asks
+  GitHub for the latest release. When there is a newer version and the second box is unchecked, a dialog offers
+  to install it; "No" asks again the next day.
+- **Update automatically** (on by default, and only available while the first box is checked): no dialog. The
+  app downloads the installer, installs it in the background and opens itself again; the tray icon disappears
+  for a few seconds.
+
+The tab also shows the installed version, with a **Check now** button that asks GitHub right away, whatever the
+two boxes say. It always answers in a dialog and never installs without asking. A build made locally has no
+version number to compare, so it checks nothing.
+
+The installer is only run after its size and SHA-256 match what GitHub publishes for the release, and only if it
+comes from this repository's releases. The installer is not signed (see above). A failed check tries again an
+hour later, up to 3 times a day.
+
+Your choices are in `%USERPROFILE%\.argb-status\update-options.json` and the time of the last check in
+`update-state.json`; each step is written to `app.log` in the same folder.
+
+If you are on 0.4.4 or earlier, install the next release by hand once; from then on the app updates itself.
 
 ## Footprint
 

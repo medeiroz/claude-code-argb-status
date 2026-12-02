@@ -25,8 +25,9 @@ se o plugin mudou) e registra o plugin do Claude Code com o comando `claude`. Se
 arquivos do plugin são escritos assim mesmo e o comando para rodar à mão está em
 `%USERPROFILE%\.argb-status\app.log`.
 
-Para atualizar, instale a nova versão por cima. Para remover, use "Aplicativos instalados" do Windows; suas
-configurações ficam em `%USERPROFILE%\.argb-status`.
+Para atualizar à mão, instale a nova versão por cima (o app também sabe fazer isso, veja
+[Atualizações](#atualizações)). Para remover, use "Aplicativos instalados" do Windows; suas configurações ficam em
+`%USERPROFILE%\.argb-status`.
 
 ## Uso
 
@@ -60,6 +61,31 @@ gabinete assume a cor de fundo que você escolher ("apagado" esconde o seu efeit
 pelas fans, com a velocidade da volta, o tamanho do rastro e o sentido a seu critério. A ordem dos efeitos é a
 prioridade. As configurações
 ficam em `%USERPROFILE%\.argb-status\config.json`, que só guarda o que difere do padrão.
+
+## Atualizações
+
+Duas caixas na aba **Ajustes** da página de configuração:
+
+- **Verificar atualizações** (ligada por padrão): cerca de 5 minutos depois de o programa abrir, e depois uma
+  vez por dia, ele consulta no GitHub a versão mais recente. Se houver versão nova e a segunda caixa estiver
+  desmarcada, uma janela oferece instalá-la; "Não" pergunta de novo no dia seguinte.
+- **Atualizar automaticamente** (ligada por padrão, e só disponível com a primeira marcada): sem janela. O
+  programa baixa o instalador, instala em segundo plano e se abre de novo; o ícone da bandeja some por alguns
+  segundos.
+
+A aba também mostra a versão instalada, com um botão **Verificar agora** que consulta o GitHub na hora,
+independentemente das duas caixas. Ele sempre responde numa janela e nunca instala sem perguntar. Um build feito
+localmente não tem número de versão para comparar, então não verifica nada.
+
+O instalador só roda depois que o tamanho e o SHA-256 conferem com o que o GitHub publica para a release, e só se
+vier das releases deste repositório. O instalador não é assinado (veja acima). Uma consulta que falha é repetida
+uma hora depois, até 3 vezes por dia.
+
+Suas escolhas ficam em `%USERPROFILE%\.argb-status\update-options.json` e o momento da última consulta em
+`update-state.json`; cada passo é registrado no `app.log` da mesma pasta.
+
+Quem está na 0.4.4 ou antes precisa instalar a próxima release à mão uma vez; dali em diante o app se atualiza
+sozinho.
 
 ## Consumo
 
