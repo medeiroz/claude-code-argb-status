@@ -71,6 +71,32 @@ jobs:
         shell: pwsh
         run: ./installer/build.ps1 -Version $env:VERSION
 
+      # WinHTTP and CNG must be delay-loaded (build.rs), so the tray never
+      # loads them. Only warns: dumpbin may be missing or change.
+      - name: Check the delay-load
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = if (Test-Path $vswhere) {
+            & $vswhere -latest -products * -find '**\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          }
+          if (-not $dumpbin) {
+            Write-Output '::warning::dumpbin not found; the delay-load of winhttp.dll and bcrypt.dll was not checked'
+            exit 0
+          }
+          $text = (& $dumpbin /dependents target\release\argb-status.exe) -join "`n"
+          Write-Output $text
+          # The normal imports come first, then "Image has the following delay load dependencies".
+          $normal = ($text -split 'Image has the following delay load dependencies')[0]
+          $normal = ($normal -split 'Image has the following dependencies')[-1]
+          foreach ($dll in 'winhttp.dll', 'bcrypt.dll') {
+            if ($normal -match [regex]::Escape($dll)) {
+              Write-Output "::warning::$dll is loaded at start, not delay-loaded"
+            }
+          }
+          exit 0
+
       - name: Install, upgrade and uninstall it
         shell: pwsh
         run: ./installer/test.ps1 -Setup "target/installer/ClaudeCodeArgbStatus-Setup-$env:VERSION.exe"
@@ -110,3 +136,5 @@ jobs:
             Needs SignalRGB and a COLORFUL CVN B850M GAMING FROZEN V14A motherboard (see the README).
 
             The installer is not signed: if Windows shows the SmartScreen warning, click "More info" and then "Run anyway".
+
+            If you are on 0.4.4 or earlier, install this version by hand once; from then on the app updates itself.

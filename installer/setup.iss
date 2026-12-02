@@ -47,6 +47,9 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ExeName}"
 ; Registers the Claude Code plugin and the SignalRGB plugin. It never fails the installation.
 Filename: "{app}\{#ExeName}"; Parameters: "setup"; Flags: runhidden waituntilterminated
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; An update started by the app itself passes /RELAUNCH=1: it closed the app to
+; replace it, so it opens it again, in the tray, even though the install is silent.
+Filename: "{app}\{#ExeName}"; Parameters: "--tray"; Flags: nowait; Check: Relaunching
 
 [UninstallRun]
 Filename: "{app}\{#ExeName}"; Parameters: "unsetup"; Flags: runhidden waituntilterminated; RunOnceId: "Unsetup"
@@ -62,6 +65,12 @@ const
 
 var
   Upgrading: Boolean;
+
+{ True when the app's own updater runs this setup (/RELAUNCH=1). }
+function Relaunching: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 { The app lives in the tray and holds its .exe open: stop it, then give
   Windows a moment to release the file. }
