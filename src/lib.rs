@@ -27,5 +27,6 @@ pub mod server;
 pub mod settings;
 pub mod setup;
 pub mod summarize;
+pub mod update;
 #[cfg(windows)]
 pub mod win;
