@@ -5,7 +5,7 @@
 **Objetivo:** o programa descobre sozinho a release nova no GitHub e a instala (sem perguntar, ou depois de
 perguntar), sem pôr thread, TLS nem polling na bandeja.
 
-**Arquitetura:** igual à do `mchose-v9-pro-audio-switcher` (`../mchose-v9-pro-audio-switcher`, pasta
+**Arquitetura:** igual à do `mchose-v9-pro-audio-switcher` (`C:\Users\Medeiroz\code-win\mchose-v9-pro-audio-switcher`, pasta
 `src/update/`, `src/win/{http,hash,timer}.rs` e o spec `docs/superpowers/specs/2026-12-01-auto-updater-design.md`):
 a bandeja ganha só um *waitable timer*; ao disparar abre um processo curto `argb-status --update`, que consulta
 `releases/latest` pelo WinHTTP, confere o SHA-256 e roda o instalador do Inno Setup em silêncio com `/RELAUNCH=1`.
@@ -47,6 +47,10 @@ atualizador não faz nada.
 - Textos de interface em português e inglês, via `i18n::Texts` (falta de uma língua não compila).
 - `cargo clippy --locked --all-targets -- -D warnings` e `cargo test --locked` passam. Teste primeiro.
 - Nenhum `push` e nenhuma tag: quem integra e publica é o coordenador.
+- Esta máquina usa o toolchain `x86_64-pc-windows-gnu`; o `.cargo/config.toml` (ignorado pelo git) tem os caminhos de
+  `dlltool`/`windres`/`ar`. **Copie `C:/Users/Medeiroz/code-win/claude-code-argb-status/.cargo` para o seu worktree antes do primeiro `cargo`.**
+  Localmente o `/DELAYLOAD` não vale (só MSVC): quem confere o delay-load é o passo de CI.
+- Plataforma: `release`, `schedule` e `options` são neutros; `install`, `popup`, `launcher`, `run*` e tudo que usa `win::` ficam atrás de `#[cfg(windows)]` (o `app.rs` tem caminho não-Windows).
 
 ## Foco da revisão (o que o spec não diz mas costuma quebrar)
 
@@ -80,7 +84,7 @@ atualizador não faz nada.
   `load_options(home: &Path) -> Options`, `save_options(home: &Path, &Options) -> anyhow::Result<()>`,
   `load_state(home: &Path) -> State`, `save_state(home: &Path, &State) -> anyhow::Result<()>`; gravação via arquivo temporário + `rename`.
 
-- [ ] **Passo 1: portar os testes** de `../mchose-v9-pro-audio-switcher/src/update/{release,schedule}.rs` (mesmos nomes, adaptando nome do asset/repositório) e escrever os de `options.rs`: arquivo ausente, `""`, `"{"`, `"null"`, `{"checkUpdates":"sim"}` → `Options::default()`; ida e volta de `save`/`load`; `{}` carrega padrões; mesmo para `State`. Rodar `cargo test --lib update` → falha.
+- [ ] **Passo 1: portar os testes** de `C:\Users\Medeiroz\code-win\mchose-v9-pro-audio-switcher\src/update/{release,schedule}.rs` (mesmos nomes, adaptando nome do asset/repositório) e escrever os de `options.rs`: arquivo ausente, `""`, `"{"`, `"null"`, `{"checkUpdates":"sim"}` → `Options::default()`; ida e volta de `save`/`load`; `{}` carrega padrões; mesmo para `State`. Rodar `cargo test --lib update` → falha.
 - [ ] **Passo 2: implementar** os módulos acima (copiar a lógica do mchose, trocando snake_case por camelCase no serde). `cargo test --lib update` passa.
 - [ ] **Passo 3: `cargo clippy --locked --all-targets -- -D warnings`** limpo. Commit `feat(update): versao, release, agenda e opcoes`.
 
@@ -97,8 +101,8 @@ atualizador não faz nada.
   User-Agent `argb-status/<APP_VERSION|dev>`; só `https://host/caminho`; tempos limite de 10/10/30/30 s; segue redirecionamento (os assets do GitHub redirecionam).
 
 - [ ] **Passo 1: portar** `timer.rs`, `hash.rs` e `http.rs` do mchose com os testes (vetores SHA-256 conhecidos: vazio, `abc`, arquivo de vários blocos; timer dispara uma vez / cancela / rearma; `split_url` rejeita `http://`, porta, usuário, sem caminho). Trocar `i18n::current().x` por mensagens em inglês via `anyhow::Context`.
-- [ ] **Passo 2: `build.rs`** — acrescentar `delay_load()` (`delayimp`, `/DELAYLOAD:winhttp.dll`, `/DELAYLOAD:bcrypt.dll`, só `windows`+`msvc`). Confirmar com `cargo build --release` e `dumpbin /dependents` (se houver) que as duas DLLs aparecem só em "delay load".
-- [ ] **Passo 3: teste de rede real, marcado `#[ignore]`**: `http::get("https://api.github.com/repos/medeiroz/claude-code-argb-status/releases/latest", 1 MiB)` devolve JSON com `tag_name`. Rodar uma vez com `cargo test -- --ignored` e dizer o resultado.
+- [ ] **Passo 2: `build.rs`** — acrescentar `delay_load()` (`delayimp`, `/DELAYLOAD:winhttp.dll`, `/DELAYLOAD:bcrypt.dll`, só `windows`+`msvc`).
+- [ ] **Passo 3: teste de rede real, marcado `#[ignore]`**: `http::get("https://api.github.com/repos/medeiroz/claude-code-argb-status/releases/latest", 1 MiB)` devolve JSON com `tag_name`. Rodar uma vez com `cargo test -- --ignored` e dizer o resultado. O `/DELAYLOAD` não é verificável aqui (toolchain GNU): só o passo de CI da Tarefa 3 o confere.
 - [ ] **Passo 4: `cargo test --locked` e clippy limpos.** Commit `feat(win): http, sha-256 e timer sem thread`.
 
 ### Tarefa 3: instalador, testes do instalador, workflow e README
@@ -106,7 +110,7 @@ atualizador não faz nada.
 **Arquivos:**
 - Modificar: `installer/setup.iss`, `installer/test.ps1`, `.github/workflows/release.yml`, `README.md`, `README.pt-BR.md`
 
-- [ ] **Passo 1: `setup.iss`** — entrada nova em `[Run]`: `Filename: "{app}\{#ExeName}"; Parameters: "--tray"; Flags: nowait; Check: Relaunching`, função `Relaunching` lendo `{param:RELAUNCH|0}` = `1` (veja `../mchose-v9-pro-audio-switcher/installer/setup.iss`). A entrada existente (`skipifsilent`) não muda.
+- [ ] **Passo 1: `setup.iss`** — entrada nova em `[Run]`: `Filename: "{app}\{#ExeName}"; Parameters: "--tray"; Flags: nowait; Check: Relaunching`, função `Relaunching` lendo `{param:RELAUNCH|0}` = `1` (veja `C:\Users\Medeiroz\code-win\mchose-v9-pro-audio-switcher\installer/setup.iss`). A entrada existente (`skipifsilent`) não muda.
 - [ ] **Passo 2: `test.ps1`** — param `-Extra` em `Install-App` e o cenário "silent upgrade with /RELAUNCH=1" do mchose (app rodando é fechado e um processo novo aparece em até 15 s; sem `/RELAUNCH`, continua fechado). Respeitar `ARGB_STATUS_HOME`/portas já usados.
 - [ ] **Passo 3: `release.yml`** — passo "Check the delay-load" do mchose (`continue-on-error`, só avisa) com `target\release\argb-status.exe`; DLLs `winhttp.dll` e `bcrypt.dll`.
 - [ ] **Passo 4: READMEs** (inglês e pt-BR, mesma estrutura) — seção curta "Updates": consulta diária ao GitHub, as duas opções na aba Ajustes, SHA-256, instalador sem assinatura, arquivos `update-options.json`/`update-state.json`, `app.log`. Atualizar a linha de "Footprint" só se algum número mudar (não medir ainda).
@@ -139,9 +143,9 @@ atualizador não faz nada.
 **Produz:** `Launcher { new() -> Result<Self>, set_enabled(bool), handles() -> Vec<HANDLE>, on_wake(HANDLE), forget_child() -> bool }` (porte de `launcher.rs` do mchose); rotas `GET /update` → `{"version","canCheck","checkUpdates","autoUpdate"}`, `PUT /update` (corpo `{"checkUpdates":bool,"autoUpdate":bool}`; objeto inválido ou campo não booleano → 400 e nada gravado; grava e aciona o `Event`), `POST /update/check` (409 se `!canCheck`; senão inicia `current_exe --update --now` sem esperar, 204).
 
 - [ ] **Passo 1: testes primeiro** — porte os de `launcher.rs` (código de saída 2 rearma em 1 h; `FIRST_DELAY` 300 s; `PERIOD` entre `DAY+5min` e `DAY+60min`; sem filho só o timer é esperado; desligar cancela o timer) e em `tests/server.rs`: `GET /update` com padrões; `PUT` válido e depois `GET`; `PUT` com `{"checkUpdates":"sim"}` e com `[]` → 400 e arquivo intacto; `POST /update/check` num build de teste (sem `APP_VERSION`) → 409.
-- [ ] **Passo 2: `launcher.rs` e `tray.rs`** — a bandeja cria o `Launcher`, lê `load_options` ao abrir (`set_enabled(checkUpdates)`), e a espera passa a ser `[quit, changed] + launcher.handles()` (recalculado a cada volta); `changed` dispara releitura das opções. Nada de thread nova. `app.rs` cria o `Event` e o dá ao `Options` do serviço (`on_update_changed: Option<Box<dyn Fn() + Send + Sync>>`) e à bandeja.
+- [ ] **Passo 2: `launcher.rs` e `tray.rs`** — leia `C:\Users\Medeiroz\code-win\mchose-v9-pro-audio-switcher\src\tray.rs` e porte o laço de espera: índice 0 = `quit`, 1 = `changed`, depois `launcher.handles()`; `WAIT_OBJECT_0 + n` para a mensagem; `WAIT_FAILED` chama `forget_child()`. A bandeja cria o `Launcher`, lê `load_options` ao abrir (`set_enabled(checkUpdates)`), e a espera passa a ser `[quit, changed] + launcher.handles()` (recalculado a cada volta); `changed` dispara releitura das opções. Nada de thread nova. `app.rs` cria o `Event` e o dá ao `Options` do serviço (`on_update_changed: Option<Box<dyn Fn() + Send + Sync>>`) e à bandeja. Acrescentar o campo quebra todo literal `Options {`: `grep -rn "Options {" src tests` e ajuste todos.
 - [ ] **Passo 3: `server.rs`** — as três rotas acima, depois das verificações de Host/Origin/Content-Type que já existem. `GET /health` ganha `canUpdate`.
-- [ ] **Passo 4: `web/index.html`** — na aba **Ajustes**, bloco "Atualizações": caixa "Verificar atualizações", caixa "Atualizar automaticamente" (desabilitada com a primeira desligada), botão "Verificar agora" (desabilitado e com dica se `!canCheck`, "versão de desenvolvimento"), versão atual. Salva ao marcar (`PUT /update`), independente do botão Salvar das cores. Texto em português, como o resto da página.
+- [ ] **Passo 4: `web/index.html`** — na aba **Ajustes**, bloco "Atualizações": caixa "Verificar atualizações", caixa "Atualizar automaticamente" (desabilitada com a primeira desligada), botão "Verificar agora" (desabilitado e com dica se `!canCheck`, "versão de desenvolvimento"), versão atual. Salva ao marcar (`PUT /update`, com `Content-Type: application/json`, senão o servidor devolve 415), independente do botão Salvar das cores. Texto em português, como o resto da página.
 - [ ] **Passo 5:** `cargo test --locked` e clippy limpos; medir a memória da bandeja (Working Set privado) antes e depois e anotar no commit se passar de 1 MB de diferença. Commit `feat(update): temporizador na bandeja, rotas e opcoes na pagina`.
 
 ---
@@ -150,5 +154,7 @@ atualizador não faz nada.
 
 - [ ] Integrar os branches, resolver `update/mod.rs` e `i18n.rs`, `cargo test --locked`, clippy, `node --test test/plugin-signalrgb.test.mjs`.
 - [ ] Revisar o diff inteiro contra este plano e o código do mchose (revisor independente).
+- [ ] **E2E grátis antes de publicar:** build local de release com `$env:APP_VERSION='0.4.1'` (GNU), rodar `argb-status.exe --update` com `ARGB_STATUS_HOME` temporário e ver nos logs: acha a v0.4.4, baixa pelo redirecionamento, confere o digest e roda o instalador (que fecha o processo). A v0.4.4 não tem `/RELAUNCH`, então não reabre: isso é coberto pelo `test.ps1` no CI.
 - [ ] Subir para `main` (dispara o workflow de release → `v0.4.N` com o atualizador), conferir CI verde, o asset e o `digest` na release.
+- [ ] Esperar o workflow da N terminar por inteiro antes de empurrar a N+1 (`cancel-in-progress` cancela o push anterior em `main`). Quem está na 0.4.4 ou antes precisa de uma instalação manual da N; dizer isso no corpo da release e no relatório.
 - [ ] Teste de ponta a ponta: instalar a release N, publicar a N+1 (mudança mínima fora de `docs/` e `*.md`), rodar `argb-status --update` e ver `GET /health` passar a `version` N+1 com a bandeja reaberta; ler `app.log`.
