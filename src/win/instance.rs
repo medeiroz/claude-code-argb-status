@@ -8,6 +8,9 @@ use windows::Win32::System::Threading::{CreateEventW, CreateMutexW, SetEvent, Wa
 /// Held by the one running copy of the app.
 pub const MUTEX: &str = r"Local\ClaudeCodeArgbStatus.Tray";
 
+/// Held by the `--update` process while it runs, so two never work at once.
+pub const UPDATE_MUTEX: &str = r"Local\ClaudeCodeArgbStatus.Update";
+
 /// An event private to this process; each `set` releases one wait.
 pub struct Event(HANDLE);
 
