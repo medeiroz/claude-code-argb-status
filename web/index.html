@@ -242,6 +242,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 let draft, saved, defaults, revision, meta, seen = { tools: [], projects: [] };
 let view = ["efeitos", "ajustes"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "regras";
+let upd = null;         // atualizacoes: { version, canCheck, checkUpdates, autoUpdate }; nulo ate o servico responder
+let checking = false;   // "Verificar agora" acabou de ser apertado
 let expanded = null;    // efeito aberto para edicao
 let editing = null;     // regra aberta na gaveta
 
@@ -624,6 +626,24 @@ function settingsView() {
 		h("h2", {}, "Projetos"),
 		h("div", { className: "panel" }, folders.length ? folders.map(project) : h("small", {}, "As pastas aparecem aqui depois que uma sessão do Claude Code passar por elas."),
 			h("div", { style: "margin-top:12px" }, addPath)),
+		updatesView(),
+	];
+}
+
+// O bloco "Atualizações" vale na hora, sem o botão Salvar das cores: é do programa, não do arquivo de efeitos.
+function updatesView() {
+	if (!upd) { return null; }
+	const dev = "Versão de desenvolvimento: ela não sabe qual é a sua versão, então não consulta o GitHub.";
+	const choice = (key, title, text, disabled = false) => h("label", { className: "option", style: disabled ? "opacity:.55;cursor:default" : "" },
+		h("input", { type: "checkbox", checked: upd[key], disabled, onchange: (event) => saveUpdate({ [key]: event.target.checked }) }),
+		h("div", {}, h("b", {}, title), h("br"), h("small", {}, text)));
+	return [
+		h("h2", {}, "Atualizações"),
+		choice("checkUpdates", "Verificar atualizações", "Uma vez por dia o programa pergunta ao GitHub se há versão nova."),
+		choice("autoUpdate", "Atualizar automaticamente", upd.checkUpdates ? "Instala a versão nova sozinho, sem perguntar. Desligado, ele pergunta antes." : "Ligue a verificação para escolher.", !upd.checkUpdates),
+		h("div", { className: "panel row" },
+			h("span", {}, "Versão atual ", h("b", {}, `v${upd.version}`)),
+			button("Verificar agora", checkNow, { id: "checkNow", disabled: !upd.canCheck || checking, title: upd.canCheck ? "" : dev })),
 	];
 }
 
@@ -688,6 +708,45 @@ async function save() {
 	} catch (error) {
 		say(`Não salvou: ${error.message}`, true);
 	}
+}
+
+async function loadUpdate() {
+	upd = await api("GET", "/update");
+	// Se a configuracao ainda nao chegou, quem a desenhar depois ja encontra isto.
+	if (draft) { draw(); }
+}
+
+// Cada caixa grava ao ser marcada; se o servico recusar, volta ao que estava.
+async function saveUpdate(change) {
+	const before = { ...upd };
+	Object.assign(upd, change);
+	draw();
+	try {
+		await api("PUT", "/update", { checkUpdates: upd.checkUpdates, autoUpdate: upd.autoUpdate });
+		say("Atualizações salvas. Já estão valendo.");
+	} catch (error) {
+		Object.assign(upd, before);
+		draw();
+		say(`Não salvou as atualizações: ${error.message}`, true);
+	}
+}
+
+// O programa abre a resposta numa janela do Windows; aqui so se avisa que a consulta comecou.
+async function checkNow() {
+	checking = true;
+	draw();
+	try {
+		await api("POST", "/update/check", {});
+		say("Consultando o GitHub. O resultado aparece numa janela do Windows.");
+	} catch (error) {
+		say(`Não deu para verificar: ${error.message}`, true);
+	}
+	// Sem redesenhar, para nao apagar a mensagem acima.
+	setTimeout(() => {
+		checking = false;
+		const now = $("checkNow");
+		if (now) { now.disabled = !upd.canCheck; }
+	}, 5000);
 }
 
 async function refresh() {
@@ -810,6 +869,8 @@ addEventListener("beforeunload", (event) => { if (draft && dirty()) { event.prev
 buildCase();
 requestAnimationFrame(frame);
 load().then(refresh).catch((error) => say(`Não deu para carregar: ${error.message}`, true));
+// Sem resposta, o bloco "Atualizações" simplesmente nao aparece; o resto da pagina nao depende dele.
+loadUpdate().catch(() => {});
 setInterval(refresh, 2000);
 </script>
 </body>

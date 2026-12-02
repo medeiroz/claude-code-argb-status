@@ -24,6 +24,8 @@ use crate::event::Event;
 use crate::frame::{encode, render, View, ViewItem};
 use crate::seen::Seen;
 use crate::summarize::{summarize, HookInput};
+use crate::update;
+use crate::update::options::{load_options, save_options, Options as UpdateOptions};
 
 const TICK: Duration = Duration::from_millis(40);
 const TTL_MS: u32 = 500;
@@ -39,6 +41,8 @@ pub struct Options {
     pub udp_port: u16,
     /// Called after `POST /shutdown` has been answered.
     pub on_shutdown: Option<Box<dyn Fn() + Send + Sync>>,
+    /// Called after the update options were saved, so the tray rereads them.
+    pub on_update_changed: Option<Box<dyn Fn() + Send + Sync>>,
 }
 
 struct Preview {
@@ -72,6 +76,10 @@ struct Shared {
     /// The clock is inside a run of frames.
     ticking: AtomicBool,
     on_shutdown: Option<Box<dyn Fn() + Send + Sync>>,
+    on_update_changed: Option<Box<dyn Fn() + Send + Sync>>,
+    home: PathBuf,
+    /// Two saves of the update options at once would be one file written by two threads.
+    update_lock: Mutex<()>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -213,6 +221,9 @@ impl Service {
             awake: (Mutex::new(false), Condvar::new()),
             ticking: AtomicBool::new(false),
             on_shutdown: options.on_shutdown,
+            on_update_changed: options.on_update_changed,
+            home: options.home.clone(),
+            update_lock: Mutex::new(()),
         });
         let mut threads = Vec::new();
         {
@@ -305,6 +316,32 @@ fn session_json(s: &crate::engine::SessionInfo) -> Value {
     json!({ "session": s.session, "project": s.project, "slot": s.slot, "effect": s.effect, "lastSeen": s.last_seen })
 }
 
+/// Whether this build can look for updates: a release knows its own version, a local build has nothing to compare.
+/// Only the Windows build has the `--update` process.
+fn can_check() -> bool {
+    cfg!(windows) && update::release::current().is_some()
+}
+
+fn update_json(options: &UpdateOptions) -> Value {
+    json!({ "version": crate::version(), "canCheck": can_check(), "checkUpdates": options.check_updates, "autoUpdate": options.auto_update })
+}
+
+/// Both switches, each a real boolean: a page that sends less or something else is wrong, and guessing the rest
+/// would overwrite what the person chose.
+fn parse_update_options(body: &Value) -> Option<UpdateOptions> {
+    Some(UpdateOptions { check_updates: body.get("checkUpdates")?.as_bool()?, auto_update: body.get("autoUpdate")?.as_bool()? })
+}
+
+/// Starts `--update --now` and does not wait: it answers the person with a window of its own, and takes the
+/// update lock, so a second press while it runs does nothing.
+fn start_manual_check() -> io::Result<()> {
+    let exe = std::env::current_exe()?;
+    let mut command = std::process::Command::new(exe);
+    command.args(["--update", "--now"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    // Dropping the handle does not stop the child.
+    command.spawn().map(drop)
+}
+
 fn handle(shared: &Arc<Shared>, mut request: Request) {
     // Refuses pages from other sites, including by DNS rebinding.
     let hosts = [format!("127.0.0.1:{}", shared.http_port), format!("localhost:{}", shared.http_port)];
@@ -329,7 +366,37 @@ fn handle(shared: &Arc<Shared>, mut request: Request) {
                 .with_header(header("Cache-Control", "no-store"));
             let _ = request.respond(response);
         }
-        "GET /health" => reply(request, 200, &json!({ "ok": true, "app": "argb-status", "runtime": "rust", "version": crate::version() })),
+        "GET /health" => reply(request, 200, &json!({ "ok": true, "app": "argb-status", "runtime": "rust", "version": crate::version(), "canUpdate": can_check() })),
+        "GET /update" => reply(request, 200, &update_json(&load_options(&shared.home))),
+        "PUT /update" => {
+            let body = match read_object(&mut request) {
+                Ok(body) => body,
+                Err(e) => return body_error(request, e),
+            };
+            let Some(options) = parse_update_options(&body) else {
+                return reply(request, 400, &json!({ "error": "esperado checkUpdates e autoUpdate, ambos verdadeiro ou falso" }));
+            };
+            let saved = {
+                let _one_at_a_time = lock(&shared.update_lock);
+                save_options(&shared.home, &options)
+            };
+            if let Err(e) = saved {
+                return reply(request, 500, &json!({ "error": format!("{e:#}") }));
+            }
+            if let Some(callback) = &shared.on_update_changed {
+                callback();
+            }
+            reply(request, 200, &update_json(&options));
+        }
+        "POST /update/check" => {
+            if !can_check() {
+                return reply(request, 409, &json!({ "error": "esta versao nao consulta atualizacoes" }));
+            }
+            match start_manual_check() {
+                Ok(()) => empty(request),
+                Err(e) => reply(request, 500, &json!({ "error": e.to_string() })),
+            }
+        }
         "GET /state" => {
             let now = now_ms();
             let mut state = lock(&shared.state);

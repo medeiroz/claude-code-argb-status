@@ -135,7 +135,7 @@ impl Running {
         }
         let lights = Receiver::new();
         let port = free_port();
-        let service = Service::start(Options { home: home.clone(), http_port: port, udp_port: lights.port, on_shutdown: None }).unwrap();
+        let service = Service::start(Options { home: home.clone(), http_port: port, udp_port: lights.port, on_shutdown: None, on_update_changed: None }).unwrap();
         Running { service: Some(service), home, port, lights }
     }
 

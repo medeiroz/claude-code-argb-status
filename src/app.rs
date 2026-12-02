@@ -65,12 +65,24 @@ pub fn run() -> Result<()> {
         let quit = quit.clone();
         Box::new(move || quit.set())
     };
-    let service = Service::start(Options { home: settings.home.clone(), http_port: settings.http_port, udp_port: settings.udp_port, on_shutdown: Some(on_shutdown) })?;
+    // The page saving the update options wakes the tray, which rereads them.
+    let changed = Arc::new(instance::Event::new()?);
+    let on_update_changed = {
+        let changed = changed.clone();
+        Box::new(move || changed.set())
+    };
+    let service = Service::start(Options {
+        home: settings.home.clone(),
+        http_port: settings.http_port,
+        udp_port: settings.udp_port,
+        on_shutdown: Some(on_shutdown),
+        on_update_changed: Some(on_update_changed),
+    })?;
     log(&settings.home, &format!("started on port {}", settings.http_port));
     // The tests, and sessions without a desktop, run without the icon.
     if std::env::var_os("ARGB_STATUS_NO_TRAY").is_none() {
         first_run(&settings);
-        if let Err(e) = tray::run(&quit, &format!("http://127.0.0.1:{}/", settings.http_port)) {
+        if let Err(e) = tray::run(&quit, &changed, &settings.home, &format!("http://127.0.0.1:{}/", settings.http_port)) {
             // No icon is no reason to stop lighting the case.
             log(&settings.home, &format!("{e:#}"));
             quit.wait();
@@ -92,6 +104,7 @@ pub fn run() -> Result<()> {
         home: settings.home.clone(),
         http_port: settings.http_port,
         udp_port: settings.udp_port,
+        on_update_changed: None,
         on_shutdown: Some(Box::new(move || {
             let _ = quit.send(());
         })),
