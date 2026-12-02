@@ -202,12 +202,21 @@ pub fn get(url: &str, max_bytes: usize) -> Result<Vec<u8>> {
 }
 
 /// Streams `url` into `dest`, calling `progress(done, total)` (total is 0 when
-/// unknown). On any failure after `dest` was created, the partial file is deleted.
-pub fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
+/// unknown). At most `max` bytes are accepted: a server that announces more, or that never stops sending, is
+/// refused. A file is only ever created, never reused. On any failure after `dest` was created, the partial file is
+/// deleted.
+pub fn download(url: &str, dest: &Path, max: u64, progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
     let fetching = || format!("fetching {url}");
     let mut response = Response::open(url, false).with_context(fetching)?;
-    let mut file = File::create(dest).with_context(|| format!("writing {}", dest.display()))?;
-    let result = copy(url, &mut response, &mut file, dest, progress);
+    if response.length > max {
+        return Err(anyhow!("response too large")).with_context(fetching);
+    }
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dest)
+        .with_context(|| format!("writing {}", dest.display()))?;
+    let result = copy(url, &mut response, &mut file, dest, max, progress);
     if result.is_err() {
         // Close it first: Windows does not delete a file that is still open.
         drop(file);
@@ -221,6 +230,7 @@ fn copy(
     response: &mut Response,
     file: &mut File,
     dest: &Path,
+    max: u64,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<()> {
     let fetching = || format!("fetching {url}");
@@ -233,6 +243,10 @@ fn copy(
         let n = response.read(&mut block).with_context(fetching)?;
         if n == 0 {
             break;
+        }
+        // The length header may be absent or lie, so what arrives is counted.
+        if done + n as u64 > max {
+            return Err(anyhow!("response too large")).with_context(fetching);
         }
         file.write_all(&block[..n]).with_context(writing)?;
         done += n as u64;

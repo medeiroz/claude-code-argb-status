@@ -333,7 +333,7 @@ fn parse_update_options(body: &Value) -> Option<UpdateOptions> {
 }
 
 /// Starts `--update --now` and does not wait: it answers the person with a window of its own, and takes the
-/// update lock, so a second press while it runs does nothing.
+/// update lock, so a second press while it runs only shows "already checking".
 fn start_manual_check() -> io::Result<()> {
     let exe = std::env::current_exe()?;
     let mut command = std::process::Command::new(exe);

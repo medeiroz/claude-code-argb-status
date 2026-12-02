@@ -1,5 +1,5 @@
-//! Self-update from GitHub releases. This part is pure logic (no network, no windows): the pieces that talk to the
-//! system are added next to it, behind `cfg(windows)`.
+//! Self-update from GitHub releases: the short-lived `--update` process (`run`, `run_now`). `release`, `schedule` and
+//! `options` are pure logic; what talks to the system (`install`, `popup`, `launcher`) is behind `cfg(windows)`.
 
 #[cfg(windows)]
 pub mod launcher;
@@ -7,7 +7,7 @@ pub mod options;
 pub mod release;
 pub mod schedule;
 
-/// Exit code of `--update` asking the tray to try again in an hour (the network was down, not a real failure).
+/// Exit code of `--update` asking the tray to try again in an hour (any failed step: the network, a bad answer, a checksum that did not match).
 pub const EXIT_RETRY: i32 = 2;
 
 #[cfg(windows)]
@@ -98,7 +98,7 @@ pub fn run() -> anyhow::Result<i32> {
         return Ok(0);
     };
     let home = crate::settings::Settings::from_env().home;
-    install::clean_leftovers(&std::env::temp_dir());
+    install::clean_leftovers(&install::installer_dir());
 
     let options = options::load_options(&home);
     let mut state = options::load_state(&home);
@@ -146,7 +146,7 @@ pub fn run_now() -> anyhow::Result<i32> {
         return Ok(0);
     };
     let home = crate::settings::Settings::from_env().home;
-    install::clean_leftovers(&std::env::temp_dir());
+    install::clean_leftovers(&install::installer_dir());
     crate::log::log(&home, "update: checking for a new release (asked by the person)");
     let mut state = options::load_state(&home);
     let now = schedule::unix_now();

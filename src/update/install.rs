@@ -10,6 +10,7 @@ use anyhow::{bail, Context, Result};
 use windows::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS};
 
 use super::release::{Release, Version, DOWNLOAD_PREFIX};
+use crate::settings::Settings;
 use crate::win::{hash, http};
 
 /// Every installer file name starts with this; `clean_leftovers` relies on it.
@@ -23,9 +24,15 @@ const MAX_SIZE: u64 = 64 * 1024 * 1024;
 /// finishes (the installer closes the running one to replace the files).
 pub const INSTALLER_ARGS: [&str; 4] = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH=1"];
 
-/// `%TEMP%\ClaudeCodeArgbStatus-Setup-<version>.exe`.
+/// Where installers are kept: a folder of the user's own (`<home>/updates`), not `%TEMP%`, which may be shared and
+/// where another user could plant or swap the file between the check and the run.
+pub fn installer_dir() -> PathBuf {
+    Settings::from_env().home.join("updates")
+}
+
+/// `<home>/updates/ClaudeCodeArgbStatus-Setup-<version>.exe`.
 pub fn installer_path(version: Version) -> PathBuf {
-    std::env::temp_dir().join(format!("{PREFIX}{version}{SUFFIX}"))
+    installer_dir().join(format!("{PREFIX}{version}{SUFFIX}"))
 }
 
 /// Succeeds only when the file has exactly the announced size and the announced SHA-256. A release without a digest
@@ -72,7 +79,11 @@ pub fn install(release: &Release, progress: &mut dyn FnMut(u64, u64)) -> Result<
         bail!("the release reports an installer size that is not acceptable");
     }
     let path = installer_path(release.version);
-    http::download(&release.url, &path, progress)?;
+    fs::create_dir_all(installer_dir()).context("creating the updates folder")?;
+    // The download only creates files; a leftover of an earlier try is removed first.
+    let _ = fs::remove_file(&path);
+    // Never more than the release announced: `verify` would reject anything else anyway.
+    http::download(&release.url, &path, release.size, progress)?;
     verify_or_delete(&path, release)?;
     run_installer(&path)
 }
@@ -233,9 +244,10 @@ mod tests {
     }
 
     #[test]
-    fn the_installer_lives_in_temp_under_a_name_clean_leftovers_knows() {
+    fn the_installer_lives_in_the_users_folder_under_a_name_clean_leftovers_knows() {
         let path = installer_path(Version(1, 2, 3));
-        assert_eq!(path.parent().unwrap(), std::env::temp_dir());
+        assert_eq!(path.parent().unwrap(), installer_dir());
+        assert_ne!(installer_dir(), std::env::temp_dir());
         assert_eq!(path.file_name().unwrap(), "ClaudeCodeArgbStatus-Setup-1.2.3.exe");
     }
 
@@ -280,7 +292,11 @@ mod tests {
         let tmp = TempDir::new("real-release");
         let path = tmp.0.join("setup.exe");
         let mut last = 0;
-        http::download(&release.url, &path, &mut |done, _| last = done).unwrap();
+        http::download(&release.url, &path, release.size, &mut |done, _| last = done).unwrap();
+        // A limit below the real size is refused, and nothing is left behind.
+        let small = tmp.0.join("small.exe");
+        assert!(http::download(&release.url, &small, release.size - 1, &mut |_, _| {}).is_err());
+        assert!(!small.exists());
         assert_eq!(last, release.size);
         verify(&path, &release).unwrap();
         // The same file with one byte changed must not pass.

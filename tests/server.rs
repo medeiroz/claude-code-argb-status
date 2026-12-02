@@ -342,7 +342,7 @@ fn a_receiver_helper_is_dropped_cleanly() {
 
 /// A test build has no `APP_VERSION`, so it cannot check; one built with it can.
 fn can_check() -> bool {
-    cfg!(windows) && argb_status::update::release::current().is_some()
+    cfg!(windows) && argb_status::update::can_check()
 }
 
 fn update_file(s: &Running) -> std::path::PathBuf {
