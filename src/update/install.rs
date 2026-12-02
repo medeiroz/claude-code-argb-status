@@ -266,4 +266,27 @@ mod tests {
         }
         assert!(!called);
     }
+
+    /// Network: the whole path of an update except running the installer, against the latest real release. Run it
+    /// by hand with `cargo test --locked -- --ignored the_latest_real_release`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn the_latest_real_release_downloads_and_verifies() {
+        use crate::update::release::{parse_release, RELEASE_API};
+
+        let body = http::get(RELEASE_API, 1024 * 1024).unwrap();
+        let release = parse_release(&body).unwrap().expect("the latest release has an installer");
+        assert!(release.sha256.is_some(), "the release announces a digest");
+        let tmp = TempDir::new("real-release");
+        let path = tmp.0.join("setup.exe");
+        let mut last = 0;
+        http::download(&release.url, &path, &mut |done, _| last = done).unwrap();
+        assert_eq!(last, release.size);
+        verify(&path, &release).unwrap();
+        // The same file with one byte changed must not pass.
+        let mut bytes = fs::read(&path).unwrap();
+        bytes[0] ^= 1;
+        fs::write(&path, bytes).unwrap();
+        assert!(verify(&path, &release).is_err());
+    }
 }
