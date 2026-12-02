@@ -1,5 +1,19 @@
 fn main() {
     windows_resource();
+    delay_load();
+}
+
+/// WinHTTP and CNG are only used by the `--update` process: loading them on first call keeps them out of the
+/// tray process. Only the MSVC linker knows `/DELAYLOAD`.
+fn delay_load() {
+    let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
+    let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
+    if !(windows && msvc) {
+        return;
+    }
+    println!("cargo:rustc-link-lib=delayimp");
+    println!("cargo:rustc-link-arg-bins=/DELAYLOAD:winhttp.dll");
+    println!("cargo:rustc-link-arg-bins=/DELAYLOAD:bcrypt.dll");
 }
 
 /// Puts the icon and the version number into the .exe. The release workflow passes the number in
